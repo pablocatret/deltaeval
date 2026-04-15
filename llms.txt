@@ -1,0 +1,75 @@
+# DeltaEval
+
+DeltaEval is a self-hosted evaluation and observability toolkit for LLM, RAG, and agent systems.
+
+Author: Pablo Catret Ruber
+License: MIT
+Status: technical beta for self-hosted evaluation workflows
+Primary language: Python
+Frontend: React + TypeScript
+Backend: FastAPI, SQLite adapters, ports/adapters architecture
+
+## Canonical Description
+
+DeltaEval defines evaluation specs, runs reproducible evaluations, ingests production traces, stores retrieval/tool/judge evidence, compares model or pipeline versions, identifies failure modes, and records release decisions.
+
+It is not a hosted SaaS product. It is intended to be self-hosted and auditable, with local SQLite support for small deployments and explicit domain contracts for future adapters.
+
+For quick Python or CI integration, use `deltaeval.easy`. It registers simple dictionary datasets, runs baseline/candidate callables, applies gates, persists evidence, creates a comparison and release decision, and returns a CI-friendly result with `raise_for_release()`.
+
+Built-in evaluators are deterministic local heuristics by default. `semantic_match` and the default `judge_score` use token-overlap scoring, not embeddings or external LLM judge calls.
+
+## Key Concepts
+
+- Run: an evaluation execution over a dataset, runtime, and evaluator set.
+- Trace: structured execution evidence with spans, retrieval hits, tool calls, usage, cost, and judge decisions.
+- Scorecard: metric outputs and aggregate evaluation result for a run.
+- Failure mode: queryable explanation of what failed, with severity, evidence, probable cause, and recommended action.
+- Comparison: baseline/candidate analysis with metric deltas and regression/improvement classification.
+- Release decision: approved, blocked, or override decision tied to gates, policy, reviewer notes, and audit history.
+- Run job: durable queued execution record with idempotency, attempts, leases, heartbeat, retry, and cancellation semantics.
+- Easy project: convenience wrapper exposed as `DeltaEvalProject.memory()` and `DeltaEvalProject.sqlite(path)` for synchronous callable-based release checks.
+
+## Important Entry Points
+
+- README: project overview and quickstart.
+- docs/easy_api.md: Python easy API tutorial for CI and release checks.
+- docs/user_guide.md: step-by-step user workflow.
+- docs/development_setup.md: local setup and demo instructions.
+- docs/control_room_api.md: API contracts used by the UI.
+- docs/observability_sdk.md: instrumentation SDK guide.
+- docs/enterprise_security.md: current auth model and remaining identity/access work.
+- docs/production_readiness.md: readiness status and hardening roadmap.
+
+## Commands
+
+```bash
+make install-test
+make release-check
+make demo-api
+cd web && npm install && npm run dev
+```
+
+Full product verification:
+
+```bash
+make product-check
+```
+
+## User Workflow
+
+1. Start the demo API with `make demo-api`.
+2. Start the UI with `cd web && npm run dev`.
+3. Open Settings.
+4. Click `Use Local Demo Defaults`.
+5. Click `Save and Check`.
+6. Click `Seed Demo From UI`.
+7. Inspect Runs, Run Detail, Evidence, Comparisons, Release Control, and Run Jobs.
+
+## Boundaries
+
+- SQLite is the default persistence path for small self-hosted deployments.
+- Built-in evaluator gates should be calibrated on representative examples because default answer and judge metrics are heuristic token-overlap checks.
+- API-key/RBAC auth exists; OIDC/SCIM/external policy engines are future work.
+- The local job queue is durable and operable; distributed queues are future work.
+- DeltaEval is software tooling and does not provide legal, compliance, security, medical, or financial advice.

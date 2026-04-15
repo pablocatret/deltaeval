@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.env.*
+!.env.example
+build/
+dist/
+*.egg-info/
+
+# Local data and generated artifacts
+.testdata/
+.showcase/
+.codex
+.env
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Frontend
+web/node_modules/
+web/node_modules.*/
+web/dist/
+web/coverage/
+web/*.tsbuildinfo
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/.playwright/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

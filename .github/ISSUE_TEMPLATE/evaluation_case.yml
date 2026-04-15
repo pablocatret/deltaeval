@@ -1,0 +1,30 @@
+name: Evaluation case
+description: Propose a concrete LLM, RAG, or agent evaluation scenario.
+title: "[Eval case]: "
+labels: ["evaluation", "needs-triage"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: System type
+      options:
+        - LLM
+        - RAG
+        - Agent
+        - Mixed
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario
+      description: Describe task, dataset shape, trace evidence, and desired metric/failure outputs.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Required evidence
+      description: Retrieval hits, tool calls, spans, usage, judge decisions, feedback, or release gates needed.
+    validations:
+      required: true

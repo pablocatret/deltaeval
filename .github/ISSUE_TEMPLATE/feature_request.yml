@@ -1,0 +1,41 @@
+name: Feature request
+description: Propose a capability aligned with DeltaEval's evaluation and observability scope.
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What evaluation, observability, or release workflow does this support?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the intended behavior and affected contracts.
+    validations:
+      required: true
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Primary domain
+      options:
+        - Spec
+        - Execution
+        - Evaluation
+        - Observability
+        - Registry
+        - Access/API
+        - UI
+        - Documentation/tooling
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and provenance impact
+      description: Explain how the feature preserves or improves traceability.
+    validations:
+      required: true

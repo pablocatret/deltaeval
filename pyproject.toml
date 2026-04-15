@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deltaeval"
+version = "0.1.0b1"
+description = "Professional evaluation framework for LLM, RAG, and agent systems."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Pablo Catret Ruber" }]
+maintainers = [{ name = "Pablo Catret Ruber" }]
+keywords = ["llm", "rag", "evaluation", "agents", "observability", "ai-evaluation", "self-hosted", "release-gates"]
+dependencies = ["pydantic>=2.8"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
+test = ["httpx>=0.27"]
+dev = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27", "setuptools>=68", "wheel", "build>=1.2", "twine>=5.0"]
+
+[project.urls]
+Homepage = "https://github.com/PabloCatret/deltaeval"
+Repository = "https://github.com/PabloCatret/deltaeval"
+Issues = "https://github.com/PabloCatret/deltaeval/issues"
+Documentation = "https://github.com/PabloCatret/deltaeval/tree/main/docs"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+deltaeval = ["py.typed"]

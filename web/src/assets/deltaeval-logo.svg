@@ -1,0 +1,31 @@
+<svg width="390" height="130" viewBox="0 0 390 130" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="deltaevalLogoTitle deltaevalLogoDesc">
+  <title id="deltaevalLogoTitle">DeltaEval logo</title>
+  <desc id="deltaevalLogoDesc">A minimal DeltaEval wordmark where lowercase delta acts as the initial d.</desc>
+  <g fill="#DCE7DD">
+    <text
+      x="24"
+      y="98"
+      font-family="Avenir Next, Söhne, Segoe UI, Helvetica Neue, Arial, sans-serif"
+      font-size="84"
+      font-weight="400"
+      letter-spacing="-5"
+    >δ</text>
+    <text
+      x="72"
+      y="94"
+      font-family="Avenir Next, Söhne, Segoe UI, Helvetica Neue, Arial, sans-serif"
+      font-size="66"
+      font-weight="500"
+      letter-spacing="-2.3"
+    >elta</text>
+    <text
+      x="186"
+      y="94"
+      font-family="Avenir Next, Söhne, Segoe UI, Helvetica Neue, Arial, sans-serif"
+      font-size="66"
+      font-weight="300"
+      letter-spacing="-2.3"
+      opacity="0.94"
+    >eval</text>
+  </g>
+</svg>
