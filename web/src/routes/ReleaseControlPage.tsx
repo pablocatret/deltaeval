@@ -40,7 +40,7 @@ export function ReleaseControlPage() {
       <PageHeader
         eyebrow="Release Review"
         title="Release Review"
-        detail="Review gate results, blocking metrics, and reviewer decisions before promoting a run."
+        detail="Review gate results, blocking metrics, and reviewer decisions before promoting a run. Decisions are audit records, not safety, security, or compliance certifications."
         aside={
           <MetricStrip
             items={[
@@ -110,8 +110,8 @@ export function ReleaseControlPage() {
                     <div className="inlineLinks">
                       <Link to={`/runs/${encodeURIComponent(row.run_id)}`}>Inspect</Link>
                       <Link to={`/comparisons?candidate=${encodeURIComponent(row.run_id)}`}>Compare</Link>
-                      <button className="linkButton" type="button" disabled={createDecision.loading} onClick={() => decide({ run_id: row.run_id, decision: "approved", notes: "Approved after reviewer check." })}>
-                        Approve
+                      <button className="linkButton" type="button" disabled={createDecision.loading} onClick={() => decide({ run_id: row.run_id, decision: "approved", notes: "Reviewer approval recorded after evidence check." })}>
+                        Record approval
                       </button>
                       <button className="linkButton" type="button" disabled={createDecision.loading} onClick={() => decide({ run_id: row.run_id, decision: "blocked", notes: "Blocked by reviewer." })}>
                         Block
@@ -157,11 +157,11 @@ function CompareBeforeRelease({
     );
   }
   if (approvedBaselineRunId && approvedBaselineRunId !== row.run_id) {
-    return <Link to={`/comparisons?baseline=${encodeURIComponent(approvedBaselineRunId)}&candidate=${encodeURIComponent(row.run_id)}`}>Compare against approved baseline</Link>;
+    return <Link to={`/comparisons?baseline=${encodeURIComponent(approvedBaselineRunId)}&candidate=${encodeURIComponent(row.run_id)}`}>Compare against accepted baseline</Link>;
   }
   return (
     <div className="tableSubtle">
-      No approved baseline found. <Link to={`/comparisons?candidate=${encodeURIComponent(row.run_id)}`}>Open candidate comparison</Link>
+      No accepted baseline found. <Link to={`/comparisons?candidate=${encodeURIComponent(row.run_id)}`}>Open candidate comparison</Link>
     </div>
   );
 }

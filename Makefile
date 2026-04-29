@@ -37,6 +37,7 @@ pip-check:
 	$(RUN_PYTHON) -m pip check
 
 package-check:
+	$(RUN_PYTHON) -c "import pathlib, shutil; [shutil.rmtree(pathlib.Path(path), ignore_errors=True) for path in ('build', 'dist', 'src/deltaeval.egg-info')]"
 	$(RUN_PYTHON) -m build --sdist --wheel --no-isolation
 	$(RUN_PYTHON) -m twine check dist/*
 

@@ -67,7 +67,7 @@ Seed the local SQLite database with a reproducible RAG/agent demo:
 make seed-demo
 ```
 
-The seed creates five example datasets, registered evaluators, baseline/candidate runs, trace evidence, queryable failures, feedback, a comparison report, a queued run job, and a release decision. It is idempotent: running it again returns the same resource IDs rather than duplicating the walkthrough.
+The seed creates five example datasets, registered evaluators, baseline/candidate runs, trace evidence, queryable failures, feedback, a comparison report, a queued run job, and a release decision. It is idempotent: repeated runs return the same resource IDs.
 
 Validate the complete walkthrough:
 
@@ -75,7 +75,7 @@ Validate the complete walkthrough:
 make demo-check
 ```
 
-The check covers the API contracts used by the UI: Runs, Run Detail, trace evidence, usage, judge decisions, feedback, Datasets, Failures, Comparisons, Run Jobs, Release Control, and `/metrics`.
+The check covers the API contracts used by the UI: Runs, Run Detail, trace evidence, usage, judge decisions, feedback, Datasets, Failures, Comparisons, Run Jobs, Release Review, and `/metrics`.
 It also covers the browser seed path by calling `POST /demo/seed` with an admin demo key and confirming a viewer key cannot trigger it.
 
 Run the full beta product acceptance check:
@@ -84,7 +84,7 @@ Run the full beta product acceptance check:
 make product-check
 ```
 
-The target runs backend release checks, frontend unit tests, frontend build, and a Playwright browser smoke. The browser smoke starts a temporary demo API, opens Settings, uses local demo defaults, seeds demo data from the UI, and visits run evidence, comparisons, release control, and run jobs.
+The target runs backend release checks, frontend unit tests, frontend build, and a Playwright browser smoke. The browser smoke starts a temporary demo API, opens Settings, uses local demo defaults, seeds demo data from the UI, and visits run evidence, comparisons, release review, and run jobs.
 
 Generate local product screenshots for repository or release review:
 
@@ -92,7 +92,7 @@ Generate local product screenshots for repository or release review:
 make showcase
 ```
 
-The showcase flow starts an isolated demo API, opens the UI, seeds the product demo, captures Settings, Runs, Run Detail, Comparisons, Release Control, and Run Jobs, then renders the hero image from those screenshots. Outputs are written to `.showcase/`, which is ignored by Git. Review and move only selected final assets manually if you decide to publish them.
+The showcase flow starts an isolated demo API, opens the UI, seeds the product demo, captures Settings, Runs, Run Detail, Comparisons, Release Review, and Run Jobs, then renders the hero image from those screenshots. Outputs are written to `.showcase/`, which is ignored by Git. Move only selected final assets into tracked documentation.
 
 Start the API and UI:
 
@@ -142,13 +142,13 @@ Expected walkthrough:
 - Run detail contains the trace tree plus Retrieval Hits, Tool Calls, Usage, and Judge Decisions evidence tables.
 - Feedback is already attached to the demo candidate run so the review section is not empty.
 - Comparisons contains the demo baseline/candidate metric deltas.
-- Release Control marks the candidate as blocked with a recorded decision.
+- Release Review marks the candidate as blocked with a recorded decision.
 
 WSL1 cannot run the current Node frontend toolchain reliably. Use WSL2, native Windows Node, Linux, or CI for `npm test`, `npm run build`, and `npm run e2e`.
 
-## Git Hygiene
+## Repository Hygiene
 
-Before publishing or opening a pull request, confirm that generated artifacts remain ignored and only source, documentation, tests, configuration, and selected assets are staged:
+Before opening a pull request, confirm that generated artifacts remain ignored and only source, documentation, tests, configuration, and selected assets are staged:
 
 ```bash
 python scripts/check_repo_hygiene.py --include-untracked
@@ -159,16 +159,16 @@ python scripts/check_repo_hygiene.py
 
 Ignored local artifacts include `.venv/`, `.testdata/`, Python caches, `web/node_modules/`, `web/dist/`, and TypeScript build info.
 
-For the public repository snapshot, also confirm that Playwright artifacts such as `web/test-results/`, `web/playwright-report/`, and `web/blob-report/` are ignored:
+Also confirm that Playwright artifacts such as `web/test-results/`, `web/playwright-report/`, and `web/blob-report/` are ignored:
 
 ```bash
 python scripts/check_repo_hygiene.py --include-untracked
 git diff --check
 ```
 
-## Packaging
+## Packaging Check
 
-Before publishing a PyPI beta, install development dependencies and validate the generated package:
+Install development dependencies and validate the generated package:
 
 ```bash
 make install-test

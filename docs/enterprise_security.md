@@ -1,11 +1,11 @@
 # Enterprise Security Track
 
-DeltaEval now supports two API authentication modes:
+DeltaEval supports two API authentication modes:
 
 - Static API keys from `DELTAEVAL_API_KEYS_JSON`, intended for local/self-hosted bootstrap.
 - Durable hashed API keys via `SQLiteApiKeyStore`, intended for small self-hosted deployments that need revocation, rotation, tenant/project metadata, and auth audit events.
 
-This is not a full enterprise identity plane yet. OIDC, SCIM, external policy engines, and durable tenant/project resource isolation remain future work.
+The beta access model covers API keys, RBAC, audit events, and tenant/project scope for small self-hosted deployments.
 
 ## Durable API Keys
 
@@ -77,7 +77,7 @@ The selected `tenant_id` and `project_id` are included in auth audit metadata.
 
 Resources created through authenticated API writes are tagged with `metadata.security_scope`, and the API filters or blocks scoped reads for runs, run jobs, datasets, run detail subresources, feedback, failures, comparisons, and release-control views.
 
-SQLite now also stores `tenant_id` and `project_id` columns with indexes for runs, datasets, run jobs, trace spans, retrieval hits, tool calls, span usage, judge decisions, comparison reports, and comparison deltas, so the main ledger and evidence queries can push scope filters into SQL. Some legacy artifact and feedback paths still derive scope through their parent run in this iteration.
+SQLite stores `tenant_id` and `project_id` columns with indexes for runs, datasets, run jobs, trace spans, retrieval hits, tool calls, span usage, judge decisions, comparison reports, and comparison deltas, so the main ledger and evidence queries can push scope filters into SQL. Artifact and feedback paths derive scope through their parent run.
 
 ## Audit Events
 

@@ -228,10 +228,11 @@ What to look for:
 - Latest release decision.
 - Compare-before-release affordances.
 - Decision notes and override status when present.
+- Reminder that release decisions are audit records, not safety, security, or compliance certifications.
 
 Use Release Review when you want to answer:
 
-- Can this candidate be approved?
+- Should a reviewer accept this candidate for promotion?
 - Which gate blocked it?
 - Was there a reviewer decision?
 - Is an override justified?
@@ -270,7 +271,7 @@ The keys in `.env.example` are demo keys. Replace them before exposing the API.
 
 ## 14. Full Verification
 
-Before presenting or publishing:
+Before sharing a demo or relying on a local setup:
 
 ```bash
 make product-check
@@ -289,4 +290,4 @@ Expected result:
 
 ## 15. What DeltaEval Is Not
 
-DeltaEval is not legal, compliance, security, medical, or financial advice. It is software tooling for evaluation and observability workflows. Operators are responsible for their own data-handling policies, production controls, and regulatory obligations.
+DeltaEval is software tooling, not legal, compliance, security, medical, financial, or professional advice. Operators use it at their own risk and remain responsible for data-handling policies, production controls, provider choices, human review, and regulatory obligations.

@@ -312,7 +312,7 @@ describe("App", () => {
         return jsonResponse({
           id: "feedback_1",
           run_id: "run_candidate",
-          label: "analyst_note",
+          label: "reviewer_note",
           notes: "Needs grounding review",
           severity: "medium",
           tags: []

@@ -1,14 +1,14 @@
 # Observability SDK
 
-DeltaEval exposes `DeltaEvalObserver` for application-side production trace instrumentation. It builds the canonical domain objects (`ProductionTraceIngest`, `TraceSpan`, `ToolCall`, `RetrievalHit`, and `AgentStateTransition`) instead of introducing a parallel telemetry format.
+DeltaEval exposes `DeltaEvalObserver` for application-side production trace instrumentation. It builds the canonical domain objects used by the rest of the system: `ProductionTraceIngest`, `TraceSpan`, `ToolCall`, `RetrievalHit`, and `AgentStateTransition`.
 
 ## Use Cases
 
 - Correlate production traces with `trace_id`, `external_trace_id`, `session_id`, `request_id`, and `user_id`.
 - Preserve model/provider/pipeline provenance for later evaluation and release analysis.
-- Attach first-class RAG and agent evidence: retrieval hits, tool calls, state transitions, tokens, cost, latency, and events.
+- Attach structured RAG and agent evidence: retrieval hits, tool calls, state transitions, tokens, cost, latency, and events.
 - Use deterministic sampling before ingesting to DeltaEval.
-- Flush traces locally in embedded deployments or over HTTP to `/production-traces`.
+- Flush traces locally in embedded deployments or over HTTP to `/v1/traces/ingest`.
 
 ## Local Ingest
 
@@ -41,7 +41,7 @@ observer = DeltaEvalObserver.for_http(
 )
 ```
 
-The HTTP client posts to `/production-traces` and uses `Authorization: Bearer <api_key>` when an API key is configured.
+The HTTP client posts to `/v1/traces/ingest` and uses `Authorization: Bearer <api_key>` when an API key is configured.
 
 Remote ingestion retries transient HTTP/network failures by default. Override the policy when needed:
 

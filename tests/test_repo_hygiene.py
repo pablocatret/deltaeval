@@ -79,7 +79,12 @@ class RepoHygieneTests(unittest.TestCase):
                 "DELTAEVAL_API_KEYS_JSON={}\n"
                 "DELTAEVAL_BOOTSTRAP_MUTATIONS=false\n"
                 "DELTAEVAL_DEMO_MUTATIONS=false\n"
-                "DELTAEVAL_CORS_ORIGINS=\n",
+                "DELTAEVAL_CORS_ORIGINS=\n"
+                "DELTAEVAL_LLM_JUDGE_ENABLED=false\n"
+                "DELTAEVAL_LLM_JUDGE_BASE_URL=\n"
+                "DELTAEVAL_LLM_JUDGE_API_KEY=\n"
+                "DELTAEVAL_LLM_JUDGE_MODEL=\n"
+                "DELTAEVAL_LLM_JUDGE_MAX_RESPONSE_BYTES=65536\n",
                 encoding="utf-8",
             )
             for name in (
@@ -93,10 +98,12 @@ class RepoHygieneTests(unittest.TestCase):
                 "CHANGELOG.md",
                 "CITATION.cff",
                 "DISCLAIMER.md",
+                "PRIVACY.md",
                 "llms.txt",
             ):
                 (root / name).write_text("", encoding="utf-8")
             (root / "docs").mkdir()
+            (root / "docs" / "architecture.md").write_text("", encoding="utf-8")
             (root / "docs" / "user_guide.md").write_text("", encoding="utf-8")
             (root / ".github" / "ISSUE_TEMPLATE").mkdir(parents=True)
             (root / ".github" / "PULL_REQUEST_TEMPLATE.md").write_text("", encoding="utf-8")
@@ -104,6 +111,16 @@ class RepoHygieneTests(unittest.TestCase):
                 (root / ".github" / "ISSUE_TEMPLATE" / name).write_text("", encoding="utf-8")
 
             check_release_baseline.validate_release_files(root)
+
+    def test_package_check_cleans_local_build_artifacts_before_importing_build_module(self) -> None:
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        package_check = makefile.split("package-check:", 1)[1].split("\ncheck:", 1)[0]
+
+        self.assertIn("shutil.rmtree", package_check)
+        self.assertIn("'build'", package_check)
+        self.assertIn("'dist'", package_check)
+        self.assertIn("'src/deltaeval.egg-info'", package_check)
+        self.assertLess(package_check.index("shutil.rmtree"), package_check.index("-m build"))
 
 
 if __name__ == "__main__":

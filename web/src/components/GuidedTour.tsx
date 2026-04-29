@@ -137,7 +137,7 @@ const ROUTE_STEPS: Array<{ match: (pathname: string) => boolean; steps: TourStep
         title: "Release gates become review evidence",
         body: "Release metric and minimum produce gate results that appear in Release Review for approval, block, or override workflows.",
         bullets: [
-          "A failed gate blocks release review until approved by an override-capable actor.",
+          "A failed gate blocks release review until a reviewer records approval or an override-capable actor records an override.",
           "Keep gate definitions stable across baseline and candidate runs."
         ]
       },
@@ -303,7 +303,7 @@ const ROUTE_STEPS: Array<{ match: (pathname: string) => boolean; steps: TourStep
         body: "Choose a completed run that represents the currently accepted behavior for the same task and dataset.",
         bullets: [
           "Mismatched datasets make deltas misleading.",
-          "Use release-approved runs when possible."
+          "Use reviewer-accepted runs when possible."
         ]
       },
       {
@@ -416,9 +416,9 @@ const ROUTE_STEPS: Array<{ match: (pathname: string) => boolean; steps: TourStep
         selector: "[data-tour='gate-results']",
         eyebrow: "Release",
         title: "Make release decisions from evidence",
-        body: "Gate results combine score, blockers, failure counts, and reviewer decisions before a run is approved or blocked.",
+        body: "Gate results combine score, blockers, failure counts, and reviewer decisions before a run is accepted or blocked.",
         bullets: [
-          "Approve means the run is accepted for promotion.",
+          "Approval records a reviewer decision; it is not a safety, security, or compliance certification.",
           "Block records a reviewer stop; Override requires stronger permission and should explain why gates are bypassed."
         ]
       }
@@ -515,7 +515,7 @@ const ROUTE_EXAMPLES: Array<{ match: (pathname: string) => boolean; examples: Mo
           ["Diagnosis", "Top failure: grounding / Worst metric: groundedness 0.62"],
           ["Retrieval Hits", "Check rank, score, document_id, chunk_id"],
           ["Tool Calls", "Verify retrieve_docs success and latency"],
-          ["Feedback", "Attach analyst_note to the selected span"]
+          ["Feedback", "Attach a reviewer note to the selected span"]
         ],
         result: "The reviewer can decide whether to fix retrieval ranking, update citations, or block release."
       },
@@ -622,7 +622,7 @@ const ROUTE_EXAMPLES: Array<{ match: (pathname: string) => boolean; examples: Mo
     match: (pathname) => pathname === "/release-control",
     examples: [
       {
-        title: "Approve, block, or override a candidate",
+        title: "Record approval, block, or override",
         intent: "A reviewer needs an auditable release decision.",
         fields: [
           ["Gate", "BLOCK because groundedness < 0.70"],

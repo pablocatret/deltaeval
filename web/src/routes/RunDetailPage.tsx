@@ -36,7 +36,7 @@ export function RunDetailPage() {
 
   const [feedbackForm, setFeedbackForm] = useState<FeedbackPayload>({
     run_id: runId,
-    label: "analyst_note",
+    label: "reviewer_note",
     notes: "",
     severity: "medium",
     tags: []
@@ -77,7 +77,7 @@ export function RunDetailPage() {
   useEffect(() => {
     setFeedbackForm({
       run_id: runId,
-      label: "analyst_note",
+      label: "reviewer_note",
       notes: "",
       severity: "medium",
       tags: []
@@ -102,7 +102,7 @@ export function RunDetailPage() {
     });
     setFeedbackForm({
       run_id: runId,
-      label: "analyst_note",
+      label: "reviewer_note",
       notes: "",
       severity: "medium",
       tags: []
@@ -330,7 +330,7 @@ export function RunDetailPage() {
                   value={feedbackForm.label}
                   onChange={(event) => setFeedbackForm((current) => ({ ...current, label: event.target.value }))}
                 />
-                <small className="fieldHelp">Review type, for example analyst_note, bug, false_positive, or gold_override.</small>
+                <small className="fieldHelp">Review type, for example reviewer_note, bug, false_positive, or gold_override.</small>
               </label>
               <label className="field">
                 <span>Severity</span>

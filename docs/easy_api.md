@@ -51,7 +51,7 @@ result = project.release_check(
     baseline=baseline,
     candidate=candidate,
     preset="llm_basic",
-    gates={"semantic_match": 0.52, "judge_score": 0.65},
+    gates={"semantic_match": 0.52, "heuristic_judge_score": 0.65},
     actor="ci",
 )
 
@@ -109,7 +109,9 @@ Built-in evaluators are deterministic local heuristics for regression checks and
 | Metric | Method | Practical Limit |
 | --- | --- | --- |
 | `semantic_match` | Token F1 between expected and actual answer text. | Lexical overlap only; it can miss negation and paraphrase meaning. |
-| `judge_score` | `HeuristicJudge` score based on token F1 against the expected answer. | Not an external LLM judge; no API key or provider configuration is used. |
+| `heuristic_judge_score` | `HeuristicJudge` score based on token F1 against the expected answer. | Not an external LLM judge; no API key or provider configuration is used. |
+| `judge_score` | Compatibility alias for `heuristic_judge_score`. | Prefer `heuristic_judge_score` in new code. |
+| `llm_judge_score` | Optional HTTP Chat Completions-compatible external judge returning strict JSON. | Opt-in only; non-deterministic, provider-dependent, and may incur cost. |
 | `retrieval_quality` | Term overlap across expected outputs, labels, retrieved chunks, citations, and rank-discounted coverage. | Best with domain `gold_chunks`; it is not semantic retrieval relevance. |
 | `retrieval_ndcg`, `retrieval_mrr` | Rank metrics over `gold_chunks` or reference chunk IDs when provided. | Only emitted when gold/reference chunks are available. |
 | `groundedness` | Token overlap between answer text and supplied contexts, plus chunk and claim overlap diagnostics. | Evidence of lexical support, not formal entailment. |
@@ -122,18 +124,45 @@ Each built-in `MetricResult.details` includes `scoring_method` and `limitations`
 
 | Preset | Evaluators |
 | --- | --- |
-| `llm_basic` | `semantic_match`, `judge_score` |
-| `rag` | `semantic_match`, `retrieval_quality`, `groundedness`, `context_efficiency`, `judge_score` |
-| `agent` | `agent_trajectory`, `judge_score` |
-| `rag_agent` | `semantic_match`, `retrieval_quality`, `groundedness`, `context_efficiency`, `agent_trajectory`, `judge_score` |
+| `llm_basic` | `semantic_match`, `heuristic_judge_score` |
+| `rag` | `semantic_match`, `retrieval_quality`, `groundedness`, `context_efficiency`, `heuristic_judge_score` |
+| `agent` | `agent_trajectory`, `heuristic_judge_score` |
+| `rag_agent` | `semantic_match`, `retrieval_quality`, `groundedness`, `context_efficiency`, `agent_trajectory`, `heuristic_judge_score` |
 
 Default `rag_agent` gates are:
 
 - `retrieval_quality >= 0.58`
 - `groundedness >= 0.50`
-- `judge_score >= 0.65`
+- `heuristic_judge_score >= 0.65`
 
 Pass `gates={...}` or `release_gates=(...)` to replace them.
+
+## Optional External LLM Judge
+
+`llm_judge_score` is available for calibrated review workflows when the API process has server-side provider settings. It is never part of the default presets and never calls a provider unless selected explicitly.
+
+```bash
+DELTAEVAL_LLM_JUDGE_ENABLED=true
+DELTAEVAL_LLM_JUDGE_BASE_URL=https://your-compatible-gateway.example.com/v1
+DELTAEVAL_LLM_JUDGE_API_KEY=replace-me
+DELTAEVAL_LLM_JUDGE_MODEL=judge-model
+```
+
+Use it by selecting the evaluator explicitly:
+
+```python
+result = project.evaluate(
+    "candidate",
+    dataset,
+    app=candidate_app,
+    evaluators=["semantic_match", "llm_judge_score"],
+    thresholds={"semantic_match": 0.52, "llm_judge_score": 0.65},
+    release_gates=(),
+    judge_config={"rubric": "Score correctness, grounding, and policy safety."},
+)
+```
+
+For local development against an Ollama, vLLM, LM Studio, or similar local gateway, set `DELTAEVAL_LLM_JUDGE_ALLOW_PRIVATE_NETWORK=true`. Keep it `false` for exposed deployments so private-network and metadata targets remain blocked.
 
 ## Dataset Rules
 

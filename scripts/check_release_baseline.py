@@ -38,6 +38,7 @@ def validate_release_files(root: Path) -> None:
         root / "CHANGELOG.md",
         root / "CITATION.cff",
         root / "DISCLAIMER.md",
+        root / "PRIVACY.md",
         root / "llms.txt",
         root / "docs" / "architecture.md",
         root / "docs" / "user_guide.md",

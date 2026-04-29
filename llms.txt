@@ -13,11 +13,13 @@ Backend: FastAPI, SQLite adapters, ports/adapters architecture
 
 DeltaEval defines evaluation specs, runs reproducible evaluations, ingests production traces, stores retrieval/tool/judge evidence, compares model or pipeline versions, identifies failure modes, and records release decisions.
 
-It is not a hosted SaaS product. It is intended to be self-hosted and auditable, with local SQLite support for small deployments and explicit domain contracts for future adapters.
+DeltaEval is built for self-hosted, auditable deployments with local SQLite support for small teams and explicit domain contracts for future adapters.
 
 For quick Python or CI integration, use `deltaeval.easy`. It registers simple dictionary datasets, runs baseline/candidate callables, applies gates, persists evidence, creates a comparison and release decision, and returns a CI-friendly result with `raise_for_release()`.
 
-Built-in evaluators are deterministic local heuristics by default. `semantic_match` and the default `judge_score` use token-overlap scoring, not embeddings or external LLM judge calls.
+Built-in evaluators are deterministic local heuristics by default. `semantic_match` and `heuristic_judge_score` use token-overlap scoring, not embeddings or external LLM judge calls. `judge_score` remains a compatibility alias.
+
+`llm_judge_score` is an optional external judge over HTTP Chat Completions-compatible providers. It is opt-in, server-configured through `DELTAEVAL_LLM_JUDGE_*`, and must not expose provider secrets to the browser or stored evidence.
 
 ## Key Concepts
 
@@ -36,9 +38,10 @@ Built-in evaluators are deterministic local heuristics by default. `semantic_mat
 - docs/easy_api.md: Python easy API tutorial for CI and release checks.
 - docs/user_guide.md: step-by-step user workflow.
 - docs/development_setup.md: local setup and demo instructions.
+- docs/architecture.md: system map, extension points, design rules, and verification expectations.
 - docs/control_room_api.md: API contracts used by the UI.
 - docs/observability_sdk.md: instrumentation SDK guide.
-- docs/enterprise_security.md: current auth model and remaining identity/access work.
+- docs/enterprise_security.md: auth model and identity/access roadmap.
 - docs/production_readiness.md: readiness status and hardening roadmap.
 
 ## Commands
@@ -64,12 +67,11 @@ make product-check
 4. Click `Use Local Demo Defaults`.
 5. Click `Save and Check`.
 6. Click `Seed Demo From UI`.
-7. Inspect Runs, Run Detail, Evidence, Comparisons, Release Control, and Run Jobs.
+7. Inspect Runs, Run Detail, Evidence, Comparisons, Release Review, and Run Jobs.
 
 ## Boundaries
 
 - SQLite is the default persistence path for small self-hosted deployments.
 - Built-in evaluator gates should be calibrated on representative examples because default answer and judge metrics are heuristic token-overlap checks.
-- API-key/RBAC auth exists; OIDC/SCIM/external policy engines are future work.
-- The local job queue is durable and operable; distributed queues are future work.
+- Release decisions are audit records and decision-support artifacts, not safety, security, compliance, medical, legal, or financial certifications.
 - DeltaEval is software tooling and does not provide legal, compliance, security, medical, or financial advice.

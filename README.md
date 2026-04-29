@@ -15,45 +15,51 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/deltaeval-hero.png" alt="Run evidence, comparison deltas, and release control" width="960">
+  <img src="docs/assets/deltaeval-hero.png" alt="Run evidence, comparison deltas, and release review" width="960">
 </p>
 
-DeltaEval supports reproducible runs, trace evidence, comparisons, failure analysis, and release decisions in local or self-hosted environments. It is a **technical beta**: identity-provider integration and distributed execution remain future work.
+DeltaEval is a technical beta for teams that need reproducible evaluation, trace evidence, comparison reports, failure analysis, and auditable release decisions in local or self-hosted environments.
 
 Keywords: LLM evaluation, RAG evaluation, agent evaluation, AI observability, self-hosted evals, trace evidence, release gates, FastAPI, React, SQLite.
 
 ## What It Does
 
-- Defines stable domain contracts for specs, datasets, runs, traces, metrics, scorecards, comparisons, feedback, release gates, jobs, failures, and release decisions.
-- Runs evaluations through a clean ports/adapters architecture with in-memory and SQLite adapters.
-- Stores queryable evidence for spans, retrieval hits, tool calls, usage/cost, judge decisions, metrics, failures, comparisons, and release-control workflows.
-- Provides `deltaeval.easy` for Python and CI release checks with plain dictionaries, callables, gates, summaries, and `raise_for_release()`.
-- Evaluates RAG systems with retrieval evidence as first-class data: coverage, ranking quality, citation precision/recall, chunk/claim groundedness, context noise, and context efficiency.
-- Evaluates agent systems as trajectories: tool calls, state transitions, loops, dead ends, failures, unnecessary tools, latency/cost by path, and task completion.
-- Built-in evaluators are deterministic local heuristics by default; they do not call external LLM judges or embedding APIs unless you plug in custom evaluators.
-- Observability SDK for application traces, spans, retrieval hits, tool calls, usage, cost, deterministic sampling, HTTP ingest, and ASGI middleware.
-- FastAPI backend with `/v1` analytical read contracts, optional API-key/RBAC auth, health/readiness, JSON metrics, and an operable run-job queue.
-- React UI for Settings, Runs, Run Detail, Evidence, Comparisons, Failures, Datasets, Run Jobs, and Release Control.
+- Defines the core records used by the system: specs, datasets, runs, traces, metrics, scorecards, comparisons, feedback, release gates, jobs, failures, and release decisions.
+- Runs evaluations through ports and adapters, with in-memory and SQLite implementations included.
+- Stores evidence reviewers can query later: spans, retrieval hits, tool calls, usage/cost, judge decisions, metric results, failures, comparisons, and release decisions.
+- Provides `deltaeval.easy` for Python and CI checks with plain dictionaries, callables, gates, summaries, and `raise_for_release()`.
+- Evaluates RAG systems with retrieval coverage, ranking quality, citation checks, grounding checks, context noise, and context efficiency.
+- Evaluates agent systems from their trajectories: tools, state transitions, loops, dead ends, failures, unnecessary actions, latency/cost, and task completion.
+- Keeps built-in evaluators deterministic and local by default. They do not call external LLM judges or embedding APIs unless you add that capability.
+- Supports optional `llm_judge_score` through a server-configured HTTP Chat Completions-compatible judge.
+- Includes an observability SDK for traces, spans, retrieval hits, tool calls, usage/cost, deterministic sampling, HTTP ingest, and ASGI middleware.
+- Ships a FastAPI backend with `/v1` analytical reads, optional API-key/RBAC auth, health/readiness, JSON metrics, and a local run-job queue.
+- Ships a React UI for Settings, Runs, Run Detail, Evidence, Comparisons, Failures, Datasets, Run Jobs, and Release Review.
 
-## Current Status
+## Beta Scope
 
-DeltaEval is published as a technical beta for local and self-hosted evaluation walkthroughs.
+Verified in the release baseline:
 
-Verified locally in the current baseline:
-
-- Backend unit/integration tests: `93 tests OK`
+- Backend unit/integration tests: `116 tests OK`
 - Frontend unit tests: `14 tests OK`
 - Frontend production build: passing
 - Product E2E smoke: passing with Playwright
 - Backend release baseline: passing with `make release-check`
 
-Known boundaries:
+Beta goals:
 
-- SQLite is the default self-hosted persistence path for small deployments.
-- Built-in `semantic_match` and `judge_score` use token-overlap heuristics; calibrate gates on representative examples before relying on them for release decisions.
-- API-key/RBAC auth exists, but OIDC/SCIM/external policy engines are future work.
-- The local queue is operational, but Redis/Celery-style distributed execution is future work.
-- The UI is a beta analytical console for evidence, comparisons, failures, datasets, jobs, and release decisions.
+- Run reproducible evaluation checks from Python, CI, the API, or the local UI.
+- Persist evidence that reviewers can inspect: traces, retrieval hits, tool calls, usage, judge decisions, failures, comparisons, feedback, and release decisions.
+- Support small self-hosted deployments with SQLite, API-key/RBAC auth, local workers, and Docker Compose.
+- Keep built-in evaluators deterministic and offline unless an operator explicitly enables an external judge.
+- Make release review auditable without presenting scores or approvals as safety, security, or compliance certifications.
+
+Operational boundaries:
+
+- SQLite is the default persistence path for small self-hosted deployments.
+- API-key/RBAC auth and the local queue are implemented for beta deployments.
+- External LLM judging uses server-side HTTP Chat Completions-compatible configuration.
+- `semantic_match` and `heuristic_judge_score` are token-overlap baselines; calibrate gates on representative examples.
 
 ## Quickstart
 
@@ -122,7 +128,7 @@ Open the Settings page in the browser, then:
 1. Click `Use Local Demo Defaults`.
 2. Click `Save and Check`.
 3. Click `Seed Demo From UI`.
-4. Open Runs, inspect the candidate run, review evidence, compare deltas, check release control, and view the run job queue.
+4. Open Runs, inspect the candidate run, review evidence, compare deltas, check release review, and view the run job queue.
 
 If port `8000` is already occupied:
 
@@ -145,7 +151,7 @@ This runs:
 - Backend release baseline.
 - Frontend unit tests.
 - Frontend production build.
-- Playwright product smoke that starts a demo API, opens Settings, seeds demo data from the UI, and navigates runs, evidence, comparisons, release control, and jobs.
+- Playwright product smoke that starts a demo API, opens Settings, seeds demo data from the UI, and navigates runs, evidence, comparisons, release review, and jobs.
 
 The Playwright check requires Linux, WSL2, or CI. WSL1 is not supported by the current Node frontend toolchain.
 
@@ -234,33 +240,41 @@ The keys in `.env.example` are demo credentials only. Replace them before exposi
 - `src/deltaeval/observability.py`: application-side trace instrumentation SDK.
 - `examples/`: tracked examples that run without network access or API keys.
 - `web/`: React analytical UI.
-- `docs/`: focused development, security, API, user, readiness, and release-publication docs.
+- `docs/`: focused development, security, API, user, and readiness docs.
 - `scripts/`: smoke tests, demo seed, product E2E runner, and release hygiene checks.
+
+Local workers can process queued run jobs with the packaged CLI:
+
+```bash
+deltaeval-worker --once
+deltaeval-worker --loop --sleep-seconds 2
+```
 
 ## Documentation
 
 - `docs/development_setup.md`: local setup, demo workflow, and Git guidance.
+- `docs/architecture.md`: system map, extension points, design rules, and verification expectations.
 - `docs/easy_api.md`: Python easy API tutorial for CI and release checks.
 - `docs/user_guide.md`: step-by-step user workflow from setup to release review.
 - `docs/control_room_api.md`: API surfaces used by the UI.
 - `docs/observability_sdk.md`: SDK instrumentation guide.
-- `docs/enterprise_security.md`: current auth model and remaining enterprise work.
+- `docs/enterprise_security.md`: auth model and enterprise access roadmap.
 - `docs/production_readiness.md`: roadmap, supported deployment posture, and verification baseline.
-- `docs/release_publication.md`: maintainer checklist for GitHub, PyPI beta, and future Zenodo release work.
 - `DISCLAIMER.md`: legal and operational disclaimer.
+- `PRIVACY.md`: data responsibility notes for self-hosted deployments.
 
 ## Citation
 
-Citation metadata is provided in `CITATION.cff`. A DOI should only be added after the public GitHub repository is connected to Zenodo and a release has been archived.
+Citation metadata is provided in `CITATION.cff`.
 
 ## Contributing
 
 Read `CONTRIBUTING.md` before opening issues or pull requests. DeltaEval prioritizes reproducibility, evidence visibility, migration discipline, and analytical usefulness over convenience abstractions.
 
-Security guidance is in `SECURITY.md`. The code of conduct is in `CODE_OF_CONDUCT.md`.
+Security guidance is in `SECURITY.md`. Data responsibility guidance is in `PRIVACY.md`. The code of conduct is in `CODE_OF_CONDUCT.md`.
 
 ## License
 
 DeltaEval is released under the MIT License. See `LICENSE`.
 
-DeltaEval is provided as software tooling, not as legal, compliance, security, medical, or financial advice. Deployment operators are responsible for their own production controls, data-handling policies, and regulatory obligations. See `DISCLAIMER.md`.
+DeltaEval is provided as software tooling, not as legal, compliance, security, medical, financial, or professional advice. Operators use it at their own risk and remain responsible for production controls, data-handling policies, provider choices, human review, and regulatory obligations. See `DISCLAIMER.md`.
