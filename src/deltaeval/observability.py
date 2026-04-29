@@ -18,6 +18,8 @@ from deltaeval.domain.base import serialize
 from deltaeval.domain.schemas import AgentStateTransition, ProductionTraceIngest, RetrievalHit, ToolCall, TraceSpan
 from deltaeval.services.app import ApplicationService
 
+DEFAULT_HTTP_TRACE_MAX_RESPONSE_BYTES = 65536
+
 
 def _now() -> datetime:
     return datetime.now(UTC)
@@ -165,12 +167,16 @@ class HttpTraceIngestClient:
         *,
         api_key: str | None = None,
         timeout_seconds: float = 10.0,
+        max_response_bytes: int = DEFAULT_HTTP_TRACE_MAX_RESPONSE_BYTES,
         retry_config: RetryConfig | None = None,
         sleep: Any = time.sleep,
     ) -> None:
         self.base_url = base_url.rstrip("/") + "/"
         self.api_key = api_key
         self.timeout_seconds = timeout_seconds
+        if max_response_bytes < 1:
+            raise ValueError("max_response_bytes must be at least 1.")
+        self.max_response_bytes = max_response_bytes
         self.retry_config = retry_config or RetryConfig()
         self._sleep = sleep
 
@@ -179,14 +185,14 @@ class HttpTraceIngestClient:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        req = urlrequest.Request(urljoin(self.base_url, "production-traces"), data=payload, headers=headers, method="POST")
+        req = urlrequest.Request(urljoin(self.base_url, "v1/traces/ingest"), data=payload, headers=headers, method="POST")
         last_error: Exception | None = None
         for attempt in range(1, self.retry_config.max_attempts + 1):
             try:
                 with urlrequest.urlopen(req, timeout=self.timeout_seconds) as response:
-                    return json.loads(response.read().decode("utf-8") or "{}")
+                    return json.loads(_read_limited_response(response, self.max_response_bytes, "DeltaEval trace ingest response").decode("utf-8") or "{}")
             except HTTPError as exc:
-                body = exc.read().decode("utf-8")
+                body = _read_limited_response(exc, self.max_response_bytes, "DeltaEval trace ingest error response").decode("utf-8", errors="replace")
                 if exc.code not in self.retry_config.retry_statuses or attempt >= self.retry_config.max_attempts:
                     raise RuntimeError(f"DeltaEval trace ingest failed with HTTP {exc.code}: {body}") from exc
                 last_error = exc
@@ -199,6 +205,13 @@ class HttpTraceIngestClient:
 
     def ingest_batch(self, ingests: list[ProductionTraceIngest]) -> list[dict[str, Any]]:
         return [self.ingest_trace(ingest) for ingest in ingests]
+
+
+def _read_limited_response(response: Any, max_response_bytes: int, label: str) -> bytes:
+    body = response.read(max_response_bytes + 1)
+    if len(body) > max_response_bytes:
+        raise RuntimeError(f"{label} exceeds the configured size limit.")
+    return body
 
 
 class BufferedTraceIngestClient:
@@ -524,6 +537,7 @@ class DeltaEvalObserver:
         environment: str = "prod",
         api_key: str | None = None,
         timeout_seconds: float = 10.0,
+        max_response_bytes: int = DEFAULT_HTTP_TRACE_MAX_RESPONSE_BYTES,
         sampling: SamplingConfig | None = None,
         usage_normalizer: UsageNormalizer | None = None,
         retry_config: RetryConfig | None = None,
@@ -536,6 +550,7 @@ class DeltaEvalObserver:
             base_url,
             api_key=api_key,
             timeout_seconds=timeout_seconds,
+            max_response_bytes=max_response_bytes,
             retry_config=retry_config,
             sleep=sleep,
         )

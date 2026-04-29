@@ -262,12 +262,15 @@ class RuntimeTests(unittest.TestCase):
         prediction = {"answer": "Support must not disable SSO."}
 
         semantic = SemanticMatchEvaluator().evaluate(example=example, prediction=prediction, trace=[], run_spec=self.run_spec)[0]
-        judge = create_builtin_evaluator("judge_score").evaluate(example=example, prediction=prediction, trace=[], run_spec=self.run_spec)[0]
+        judge = create_builtin_evaluator("heuristic_judge_score").evaluate(example=example, prediction=prediction, trace=[], run_spec=self.run_spec)[0]
+        legacy_judge = create_builtin_evaluator("judge_score").evaluate(example=example, prediction=prediction, trace=[], run_spec=self.run_spec)[0]
 
         self.assertEqual(semantic.details["scoring_method"], "token_f1")
         self.assertIn("no embeddings", semantic.details["limitations"])
         self.assertIn("external LLM calls", semantic.details["limitations"])
         self.assertEqual(judge.details["scoring_method"], "heuristic_judge_token_f1")
+        self.assertEqual(judge.metric_name, "heuristic_judge_score")
+        self.assertEqual(legacy_judge.metric_name, "judge_score")
         self.assertEqual(judge.details["judge_name"], "heuristic_judge")
         self.assertIn("no embeddings", judge.details["limitations"])
         self.assertIn("external LLM calls", judge.details["limitations"])

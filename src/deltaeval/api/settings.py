@@ -8,6 +8,7 @@ import os
 from typing import Mapping
 
 from deltaeval.api.security import ApiAuthConfig, ApiKeyPrincipal
+from deltaeval.capabilities.judges import LLMJudgeSettings
 
 
 DEFAULT_DB_PATH = ".testdata/deltaeval_api.db"
@@ -22,6 +23,7 @@ class ApiSettings:
     bootstrap_mutations_enabled: bool = False
     demo_mutations_enabled: bool = False
     cors_origins: tuple[str, ...] = ()
+    llm_judge: LLMJudgeSettings = field(default_factory=LLMJudgeSettings)
 
     def to_auth_config(self) -> ApiAuthConfig:
         return ApiAuthConfig(enabled=self.auth_enabled, api_keys=self.api_keys)
@@ -37,6 +39,7 @@ def load_api_settings(env: Mapping[str, str] | None = None) -> ApiSettings:
         bootstrap_mutations_enabled=_get_bool(values, "DELTAEVAL_BOOTSTRAP_MUTATIONS", False),
         demo_mutations_enabled=_get_bool(values, "DELTAEVAL_DEMO_MUTATIONS", False),
         cors_origins=_parse_csv(values.get("DELTAEVAL_CORS_ORIGINS", "")),
+        llm_judge=LLMJudgeSettings.from_env(values),
     )
 
 

@@ -16,7 +16,7 @@ from deltaeval.capabilities.evaluators import (
     GroundednessEvaluator,
     ContextEfficiencyEvaluator,
 )
-from deltaeval.capabilities.judges import HeuristicJudge
+from deltaeval.capabilities.judges import HTTPChatJudge, HeuristicJudge
 from deltaeval.domain.ports import EvaluatorPort
 
 
@@ -33,7 +33,9 @@ def create_builtin_evaluator(name: str) -> EvaluatorPort:
         "context_efficiency": ContextEfficiencyEvaluator,
         "agent_trajectory": AgentTrajectoryEvaluator,
         "confidence_summary": AggregateConfidenceEvaluator,
+        "heuristic_judge_score": lambda: JudgeEvaluator(HeuristicJudge(), metric_name="heuristic_judge_score"),
         "judge_score": lambda: JudgeEvaluator(HeuristicJudge()),
+        "llm_judge_score": lambda: JudgeEvaluator(HTTPChatJudge.from_env(), metric_name="llm_judge_score"),
     }
     try:
         factory = factories[name]

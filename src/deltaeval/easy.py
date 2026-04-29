@@ -18,6 +18,7 @@ from deltaeval.adapters.memory import (
     InMemoryTraceStore,
 )
 from deltaeval.capabilities.factory import create_builtin_evaluator
+from deltaeval.domain.ports import EvaluatorPort
 from deltaeval.domain.schemas import DatasetExample, DatasetSpec, EvalSpec, FeedbackRecord, ReleaseGate, RunSpec, TaskSpec
 from deltaeval.runtime.results import RunResult
 from deltaeval.sdk import DeltaEval
@@ -26,16 +27,16 @@ from deltaeval.sdk import DeltaEval
 PredictionCallable = Callable[[dict[str, Any]], dict[str, Any]]
 
 EVALUATOR_PRESETS: dict[str, tuple[str, ...]] = {
-    "llm_basic": ("semantic_match", "judge_score"),
-    "rag": ("semantic_match", "retrieval_quality", "groundedness", "context_efficiency", "judge_score"),
-    "agent": ("agent_trajectory", "judge_score"),
+    "llm_basic": ("semantic_match", "heuristic_judge_score"),
+    "rag": ("semantic_match", "retrieval_quality", "groundedness", "context_efficiency", "heuristic_judge_score"),
+    "agent": ("agent_trajectory", "heuristic_judge_score"),
     "rag_agent": (
         "semantic_match",
         "retrieval_quality",
         "groundedness",
         "context_efficiency",
         "agent_trajectory",
-        "judge_score",
+        "heuristic_judge_score",
     ),
 }
 
@@ -61,7 +62,9 @@ DEFAULT_THRESHOLDS: dict[str, float] = {
     "agent_tool_efficiency": 0.70,
     "agent_path_cost_efficiency": 0.50,
     "agent_task_completion": 0.65,
+    "heuristic_judge_score": 0.65,
     "judge_score": 0.65,
+    "llm_judge_score": 0.65,
     "agent_path_cost_budget": 0.12,
     "agent_path_latency_ms_budget": 500.0,
 }
@@ -92,14 +95,16 @@ EVALUATOR_THRESHOLD_KEYS: dict[str, tuple[str, ...]] = {
         "agent_path_cost_budget",
         "agent_path_latency_ms_budget",
     ),
+    "heuristic_judge_score": ("heuristic_judge_score",),
     "judge_score": ("judge_score",),
+    "llm_judge_score": ("llm_judge_score",),
 }
 
 DEFAULT_RELEASE_GATES: dict[str, dict[str, float]] = {
-    "llm_basic": {"semantic_match": 0.52, "judge_score": 0.65},
-    "rag": {"retrieval_quality": 0.58, "groundedness": 0.50, "judge_score": 0.65},
-    "agent": {"agent_trajectory": 0.55, "judge_score": 0.65},
-    "rag_agent": {"retrieval_quality": 0.58, "groundedness": 0.50, "judge_score": 0.65},
+    "llm_basic": {"semantic_match": 0.52, "heuristic_judge_score": 0.65},
+    "rag": {"retrieval_quality": 0.58, "groundedness": 0.50, "heuristic_judge_score": 0.65},
+    "agent": {"agent_trajectory": 0.55, "heuristic_judge_score": 0.65},
+    "rag_agent": {"retrieval_quality": 0.58, "groundedness": 0.50, "heuristic_judge_score": 0.65},
 }
 
 
@@ -204,7 +209,7 @@ class DeltaEvalProject:
         *,
         preset: str = "rag_agent",
         gates: Mapping[str, float] | None = None,
-        evaluators: Sequence[str] | None = None,
+        evaluators: Sequence[str | EvaluatorPort] | None = None,
         thresholds: Mapping[str, float] | None = None,
         release_gates: Sequence[ReleaseGate] | None = None,
         task: TaskSpec | None = None,
@@ -217,7 +222,8 @@ class DeltaEvalProject:
         dataset_spec = self._dataset_spec(dataset)
         dataset_name = dataset_spec.name
         evaluator_names = _resolve_evaluator_names(preset, evaluators)
-        self._ensure_evaluators(evaluator_names)
+        evaluator_instances = _resolve_evaluator_instances(evaluator_names, evaluators)
+        self._ensure_evaluators(evaluator_instances)
         self._ensure_actor(actor)
         run_name = self._unique_run_name(name)
         run_spec = RunSpec(
@@ -228,7 +234,13 @@ class DeltaEvalProject:
                 evaluators=tuple(evaluator_names),
                 thresholds=_thresholds_for(preset, thresholds, evaluator_names=evaluator_names),
                 judge_config=dict(judge_config or {}),
-                release_gates=_release_gates_for(preset, gates=gates, release_gates=release_gates),
+                release_gates=_release_gates_for(
+                    preset,
+                    gates=gates,
+                    release_gates=release_gates,
+                    evaluator_names=evaluator_names,
+                    custom_evaluators=evaluators is not None,
+                ),
             ),
             environment=environment,
             model_versions=dict(model_versions or {}),
@@ -237,7 +249,7 @@ class DeltaEvalProject:
         result = self.framework.run(
             run_spec,
             executor=app,
-            evaluators=[create_builtin_evaluator(name) for name in evaluator_names],
+            evaluators=evaluator_instances,
             actor=actor,
         )
         return _easy_run_result(result)
@@ -250,7 +262,7 @@ class DeltaEvalProject:
         *,
         preset: str = "rag_agent",
         gates: Mapping[str, float] | None = None,
-        evaluators: Sequence[str] | None = None,
+        evaluators: Sequence[str | EvaluatorPort] | None = None,
         thresholds: Mapping[str, float] | None = None,
         release_gates: Sequence[ReleaseGate] | None = None,
         task: TaskSpec | None = None,
@@ -349,12 +361,12 @@ class DeltaEvalProject:
                 "Use a new dataset name to avoid evaluating stale examples."
             )
 
-    def _ensure_evaluators(self, names: Sequence[str]) -> None:
+    def _ensure_evaluators(self, evaluators: Sequence[EvaluatorPort]) -> None:
         registered = {item["name"] for item in self.framework.app.list_evaluators()}
-        for name in names:
-            if name not in registered:
-                self.framework.register_evaluator(create_builtin_evaluator(name))
-                registered.add(name)
+        for evaluator in evaluators:
+            if evaluator.name not in registered:
+                self.framework.register_evaluator(evaluator)
+                registered.add(evaluator.name)
 
     def _ensure_actor(self, actor: str) -> None:
         actor_roles = getattr(self.framework.app.engine.authz_service, "actor_roles", None)
@@ -399,14 +411,26 @@ def _coerce_example(example: DatasetExample | Mapping[str, Any]) -> DatasetExamp
     )
 
 
-def _resolve_evaluator_names(preset: str, evaluators: Sequence[str] | None) -> tuple[str, ...]:
+def _resolve_evaluator_names(preset: str, evaluators: Sequence[str | EvaluatorPort] | None) -> tuple[str, ...]:
     if evaluators is not None:
-        return tuple(evaluators)
+        return tuple(evaluator if isinstance(evaluator, str) else evaluator.name for evaluator in evaluators)
     try:
         return EVALUATOR_PRESETS[preset]
     except KeyError as exc:
         supported = ", ".join(sorted(EVALUATOR_PRESETS))
         raise ValueError(f"Unknown easy preset '{preset}'. Supported presets: {supported}.") from exc
+
+
+def _resolve_evaluator_instances(evaluator_names: Sequence[str], evaluators: Sequence[str | EvaluatorPort] | None) -> list[EvaluatorPort]:
+    if evaluators is None:
+        return [create_builtin_evaluator(name) for name in evaluator_names]
+    instances: list[EvaluatorPort] = []
+    for evaluator in evaluators:
+        if isinstance(evaluator, str):
+            instances.append(create_builtin_evaluator(evaluator))
+        else:
+            instances.append(evaluator)
+    return instances
 
 
 def _thresholds_for(
@@ -427,10 +451,21 @@ def _release_gates_for(
     *,
     gates: Mapping[str, float] | None,
     release_gates: Sequence[ReleaseGate] | None,
+    evaluator_names: Sequence[str] | None = None,
+    custom_evaluators: bool = False,
 ) -> tuple[ReleaseGate, ...]:
     if release_gates is not None:
         return tuple(release_gates)
-    gate_values = dict(gates if gates is not None else DEFAULT_RELEASE_GATES.get(preset, {}))
+    if gates is not None:
+        gate_values = dict(gates)
+    elif custom_evaluators:
+        gate_values = {
+            name: DEFAULT_THRESHOLDS[name]
+            for name in tuple(evaluator_names or ())
+            if name in DEFAULT_THRESHOLDS
+        }
+    else:
+        gate_values = dict(DEFAULT_RELEASE_GATES.get(preset, {}))
     return tuple(
         ReleaseGate(
             metric_name=metric_name,

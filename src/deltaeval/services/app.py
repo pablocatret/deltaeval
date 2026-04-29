@@ -9,7 +9,9 @@ from typing import Any, Sequence
 
 from deltaeval.domain.base import new_id
 from deltaeval.domain.base import serialize
+from deltaeval.capabilities.evaluators import JudgeEvaluator
 from deltaeval.capabilities.factory import create_builtin_evaluator
+from deltaeval.capabilities.judges import HTTPChatJudge, LLMJudgeConfigError, LLMJudgeSettings
 from deltaeval.domain.ports import EvaluatorPort, ExecutionBackendPort, RegistryPort, RunJobStorePort
 from deltaeval.domain.rehydrate import comparison_report_from_dict, scorecard_from_dict
 from deltaeval.domain.schemas import (
@@ -85,6 +87,7 @@ class ApplicationService:
     run_job_store: RunJobStorePort | None = None
     execution_backend: ExecutionBackendPort | None = None
     bootstrap_mutations_enabled: bool = False
+    llm_judge_settings: LLMJudgeSettings | None = None
 
     def __post_init__(self) -> None:
         if self.execution_backend is None:
@@ -895,6 +898,7 @@ class ApplicationService:
         source_trace_ids: Sequence[str],
         name: str,
         parent_dataset_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
         actor: str = "system",
     ) -> DatasetSpec:
         self._validate_identifier("dataset name", name)
@@ -929,6 +933,7 @@ class ApplicationService:
             dataset_kind="production_derived",
             version_label="shadow-v1",
             parent_dataset_id=parent_dataset_id,
+            metadata=dict(metadata or {}),
         )
         self.register_dataset(dataset)
         self.engine.audit_sink.record(actor, "dataset.materialized", dataset.id, {"dataset_name": dataset.name, "source_trace_ids": list(source_trace_ids)})
@@ -1034,6 +1039,22 @@ class ApplicationService:
                 raise NotFoundIssue(f"Unknown evaluator: {name}.") from exc
             if isinstance(evaluator, dict):
                 factory_name = evaluator.get("factory", "builtin")
+                if factory_name == "configured_llm_judge":
+                    if self.llm_judge_settings is None or not self.llm_judge_settings.configured:
+                        configuration_error = self.llm_judge_settings.configuration_error() if self.llm_judge_settings is not None else None
+                        if configuration_error:
+                            raise ValidationIssue(configuration_error)
+                        raise ValidationIssue(
+                            "llm_judge_score is registered but the external LLM judge is not configured. "
+                            "Set DELTAEVAL_LLM_JUDGE_ENABLED=true, DELTAEVAL_LLM_JUDGE_BASE_URL, "
+                            "DELTAEVAL_LLM_JUDGE_API_KEY, and DELTAEVAL_LLM_JUDGE_MODEL."
+                        )
+                    try:
+                        evaluator = JudgeEvaluator(HTTPChatJudge(settings=self.llm_judge_settings), metric_name="llm_judge_score")
+                    except LLMJudgeConfigError as exc:
+                        raise ValidationIssue(str(exc)) from exc
+                    evaluators.append(evaluator)
+                    continue
                 if factory_name != "builtin":
                     raise ValidationIssue(f"Unsupported evaluator factory: {factory_name}.")
                 evaluators.append(create_builtin_evaluator(evaluator.get("name", name)))
@@ -1117,6 +1138,7 @@ class ApplicationService:
         include_attributed_only: bool = False,
         min_score: float = 0.0,
         parent_dataset_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
         actor: str = "system",
     ) -> DatasetSpec:
         run = self._require_run(run_id)
@@ -1180,6 +1202,7 @@ class ApplicationService:
             dataset_kind="gold",
             version_label=f"rag-gold-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}",
             parent_dataset_id=parent_dataset_id or source_dataset.id,
+            metadata=dict(metadata or {}),
         )
         self.register_dataset(dataset)
         self.engine.audit_sink.record(actor, "dataset.rag_gold_materialized", dataset.id, {"dataset_name": dataset.name, "run_id": run_id, "example_count": len(examples)})

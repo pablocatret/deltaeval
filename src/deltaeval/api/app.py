@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any, Callable
 
 from deltaeval.api.security import ApiAuthConfig, ApiAuthError, resolve_security_scope
+from deltaeval.capabilities.judges import LLMJudgeSettings
 from deltaeval.services.app import ApplicationService
 from deltaeval.services.app import CapabilityModeIssue, ConflictIssue, NotFoundIssue, ServiceError, ValidationIssue
 from deltaeval.services.app import summary_matches_model_version
@@ -85,6 +86,7 @@ def create_app(
     cors_origins: tuple[str, ...] | list[str] = (),
     demo_mutations_enabled: bool = False,
     demo_seed_callback: Callable[[], dict[str, Any]] | None = None,
+    llm_judge_settings: LLMJudgeSettings | None = None,
 ):
     if FastAPI is None:  # pragma: no cover - optional dependency
         raise RuntimeError("FastAPI is not installed. Install deltaeval[api] to enable the HTTP API.")
@@ -106,6 +108,19 @@ def create_app(
         )
 
     logger = logging.getLogger("deltaeval.api")
+    resolved_llm_judge_settings = llm_judge_settings or LLMJudgeSettings()
+    service.llm_judge_settings = resolved_llm_judge_settings
+    if resolved_llm_judge_settings.configured and "llm_judge_score" not in service.registry.list("evaluator"):
+        service.registry.register(
+            "evaluator",
+            "llm_judge_score",
+            {
+                "name": "llm_judge_score",
+                "factory": "configured_llm_judge",
+                "label": "LLM Judge Score",
+                "description": "External HTTP Chat Completions-compatible judge configured on the API server.",
+            },
+        )
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
@@ -217,6 +232,15 @@ def create_app(
         entity.metadata = {**getattr(entity, "metadata", {}), **scope_metadata(request)}
         return entity
 
+    def scoped_metadata_for_request(request: Request) -> dict[str, Any] | None:
+        return scope_metadata(request) if auth_config.enabled else None
+
+    def apply_scope_to_trace_span(span: TraceSpan, request: Request) -> TraceSpan:
+        if not auth_config.enabled:
+            return span
+        span.metadata = {**getattr(span, "metadata", {}), **scope_metadata(request)}
+        return span
+
     def payload_visible_in_scope(payload: dict[str, Any], request: Request) -> bool:
         if not auth_config.enabled:
             return True
@@ -243,6 +267,20 @@ def create_app(
 
     def ensure_run_visible(run_id: str, request: Request, resource: str) -> None:
         ensure_payload_visible(serialize(service.get_run_record(run_id)), request, resource)
+
+    def ensure_trace_source_visible(source_id: str, request: Request, resource: str) -> None:
+        if not auth_config.enabled:
+            return
+        try:
+            ensure_run_visible(source_id, request, resource)
+            return
+        except NotFoundIssue:
+            pass
+        spans = service.engine.trace_store.get_spans(source_id)
+        if not spans:
+            raise NotFoundIssue(f"Unknown source trace id: {source_id}.")
+        for span in spans:
+            ensure_payload_visible(serialize(span), request, resource)
 
     def filter_failure_clusters_for_scope(items: list[dict[str, Any]], request: Request) -> list[dict[str, Any]]:
         filtered = []
@@ -360,7 +398,12 @@ def create_app(
             "demo_mutations_enabled": demo_mutations_enabled,
             "demo_seed_configured": demo_seed_callback is not None,
             "cors_origins": list(cors_origins),
+            "llm_judge": resolved_llm_judge_settings.status(),
         }
+
+    @app.get("/llm-judge/status", tags=["operations"], summary="External LLM judge configuration status")
+    async def llm_judge_status() -> dict[str, Any]:
+        return resolved_llm_judge_settings.status()
 
     @app.post("/demo/seed", tags=["operations"], summary="Seed the product demo when explicitly enabled")
     async def seed_product_demo(http_request: Request) -> dict[str, Any]:
@@ -418,6 +461,24 @@ def create_app(
             if not service.bootstrap_mutations_enabled:
                 raise CapabilityModeIssue("Bootstrap mutations are disabled in operator mode.")
             validate_name("evaluator name", request.name)
+            if request.name == "llm_judge_score":
+                if not service.llm_judge_settings or not service.llm_judge_settings.configured:
+                    detail = service.llm_judge_settings.configuration_error() if service.llm_judge_settings else None
+                    raise ValidationIssue(
+                        detail
+                        or "LLM judge is not configured. Configure server-side DELTAEVAL_LLM_JUDGE_* settings or do not register llm_judge_score."
+                    )
+                descriptor = {
+                    "name": "llm_judge_score",
+                    "factory": "configured_llm_judge",
+                    "label": "LLM Judge Score",
+                    "description": "Opt-in external LLM-as-judge evaluator resolved from server-side configuration.",
+                }
+                existing_names = set(service.registry.list("evaluator"))
+                if "llm_judge_score" not in existing_names:
+                    service.registry.register("evaluator", "llm_judge_score", descriptor)
+                service.engine.audit_sink.record(actor, "evaluator.registered", "llm_judge_score", {"factory": "configured_llm_judge"})
+                return {"name": "llm_judge_score", "status": "registered"}
             evaluator = create_builtin_evaluator(request.name)
             service.register_evaluator(evaluator)
             service.engine.audit_sink.record(actor, "evaluator.registered", evaluator.name, {"factory": "builtin"})
@@ -625,61 +686,71 @@ def create_app(
         except Exception as exc:
             raise_api_error(exc)
 
+    @app.post("/v1/traces/ingest")
     @app.post("/production-traces")
     async def create_production_trace(request: ProductionTraceIngestRequest, http_request: Request) -> dict[str, Any]:
         try:
             actor = require_api(http_request, "trace.ingest", "production_traces")
             validate_production_trace_request(request)
+            for item in request.trace:
+                try:
+                    ensure_run_visible(item.run_id, http_request, f"production_trace:{item.run_id}")
+                except NotFoundIssue:
+                    for existing_span in service.engine.trace_store.get_spans(item.run_id):
+                        ensure_payload_visible(serialize(existing_span), http_request, f"production_trace:{item.run_id}")
             ingest = ProductionTraceIngest(
                 source=request.source,
                 environment=request.environment,
                 trace=[
-                    TraceSpan(
-                        run_id=item.run_id,
-                        parent_span_id=item.parent_span_id,
-                        name=item.name,
-                        kind=item.kind,
-                        started_at=parse_optional_datetime(item.started_at),
-                        ended_at=parse_optional_datetime(item.ended_at),
-                        status=item.status,
-                        input_payload=item.input_payload,
-                        output_payload=item.output_payload,
-                        events=item.events,
-                        tool_calls=[
-                            ToolCall(
-                                tool_name=tool.get("tool_name", ""),
-                                arguments=tool.get("arguments", {}),
-                                output=tool.get("output", {}),
-                                latency_ms=float(tool.get("latency_ms", 0.0)),
-                                success=tool.get("success", True),
-                            )
-                            for tool in item.tool_calls
-                        ],
-                        state_transitions=[
-                            AgentStateTransition(
-                                from_state=transition.get("from_state", transition.get("from", "")),
-                                to_state=transition.get("to_state", transition.get("to", "")),
-                                action=transition.get("action", ""),
-                                reason=transition.get("reason", ""),
-                                success=transition.get("success", True),
-                            )
-                            for transition in item.state_transitions
-                        ],
-                        retrieval_hits=[
-                            RetrievalHit(
-                                document_id=hit.get("document_id", hit.get("id", "")),
-                                chunk_id=hit.get("chunk_id", hit.get("id", "")),
-                                text=hit.get("text", ""),
-                                score=float(hit.get("score", 0.0)),
-                                rank=int(hit.get("rank", idx)),
-                                metadata_filters=hit.get("metadata_filters", {}),
-                                attributed=hit.get("attributed", False),
-                            )
-                            for idx, hit in enumerate(item.retrieval_hits, start=1)
-                        ],
-                        cost=item.cost,
-                        tokens=item.tokens,
-                        metadata=item.metadata,
+                    apply_scope_to_trace_span(
+                        TraceSpan(
+                            run_id=item.run_id,
+                            parent_span_id=item.parent_span_id,
+                            name=item.name,
+                            kind=item.kind,
+                            started_at=parse_optional_datetime(item.started_at),
+                            ended_at=parse_optional_datetime(item.ended_at),
+                            status=item.status,
+                            input_payload=item.input_payload,
+                            output_payload=item.output_payload,
+                            events=item.events,
+                            tool_calls=[
+                                ToolCall(
+                                    tool_name=tool.get("tool_name", ""),
+                                    arguments=tool.get("arguments", {}),
+                                    output=tool.get("output", {}),
+                                    latency_ms=float(tool.get("latency_ms", 0.0)),
+                                    success=tool.get("success", True),
+                                )
+                                for tool in item.tool_calls
+                            ],
+                            state_transitions=[
+                                AgentStateTransition(
+                                    from_state=transition.get("from_state", transition.get("from", "")),
+                                    to_state=transition.get("to_state", transition.get("to", "")),
+                                    action=transition.get("action", ""),
+                                    reason=transition.get("reason", ""),
+                                    success=transition.get("success", True),
+                                )
+                                for transition in item.state_transitions
+                            ],
+                            retrieval_hits=[
+                                RetrievalHit(
+                                    document_id=hit.get("document_id", hit.get("id", "")),
+                                    chunk_id=hit.get("chunk_id", hit.get("id", "")),
+                                    text=hit.get("text", ""),
+                                    score=float(hit.get("score", 0.0)),
+                                    rank=int(hit.get("rank", idx)),
+                                    metadata_filters=hit.get("metadata_filters", {}),
+                                    attributed=hit.get("attributed", False),
+                                )
+                                for idx, hit in enumerate(item.retrieval_hits, start=1)
+                            ],
+                            cost=item.cost,
+                            tokens=item.tokens,
+                            metadata=item.metadata,
+                        ),
+                        http_request,
                     )
                     for item in request.trace
                 ],
@@ -696,10 +767,14 @@ def create_app(
             validate_name("dataset name", request.name)
             if not request.source_trace_ids:
                 raise ValidationIssue("At least one source trace id is required.")
+            source_trace_ids = tuple(dict.fromkeys(request.source_trace_ids))
+            for source_trace_id in source_trace_ids:
+                ensure_trace_source_visible(source_trace_id, http_request, f"dataset_materialize:{source_trace_id}")
             dataset = service.materialize_dataset_from_production(
-                source_trace_ids=tuple(dict.fromkeys(request.source_trace_ids)),
+                source_trace_ids=source_trace_ids,
                 name=request.name,
                 parent_dataset_id=request.parent_dataset_id,
+                metadata=scoped_metadata_for_request(http_request),
                 actor=actor,
             )
             return dataset.to_dict()
@@ -1173,12 +1248,14 @@ def create_app(
         try:
             actor = require_api(http_request, "dataset.write", f"v1:dataset:{request.name}")
             validate_name("dataset name", request.name)
+            ensure_run_visible(request.run_id, http_request, f"v1:rag_gold_source:{request.run_id}")
             dataset = service.materialize_rag_gold_dataset(
                 run_id=request.run_id,
                 name=request.name,
                 include_attributed_only=request.include_attributed_only,
                 min_score=request.min_score,
                 parent_dataset_id=request.parent_dataset_id,
+                metadata=scoped_metadata_for_request(http_request),
                 actor=actor,
             )
             return DatasetDetailModel(**service.get_dataset_detail(dataset.name))

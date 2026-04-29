@@ -102,7 +102,9 @@ def _failures_from_metrics(metric_results: Sequence[MetricResult]) -> list[Failu
         "agent_tool_efficiency": ("tool_efficiency", "Agent used duplicate or low-value tools.", "The trajectory includes duplicate calls or successful calls with empty outputs.", "Deduplicate tool planning and suppress unnecessary tool calls."),
         "agent_path_cost_efficiency": ("agent_cost", "Agent path exceeded cost or latency budget.", "Tool/span latency or cost is high for the completed trajectory.", "Set path budgets and optimize tool ordering, retrieval, or model selection."),
         "agent_task_completion": ("task_completion", "Agent did not complete the task against the reference.", "Final answer is missing or weakly matches expected output.", "Inspect final answer quality and completion criteria."),
-        "judge_score": ("judge_quality", "Judge-backed rubric evaluation did not pass.", "Rubric judge flagged a quality issue.", "Review judge evidence and rubric inputs."),
+        "heuristic_judge_score": ("judge_quality", "Heuristic judge evaluation did not pass.", "The deterministic rubric heuristic flagged a quality issue.", "Review judge evidence and calibrate this local baseline against representative examples."),
+        "judge_score": ("judge_quality", "Heuristic judge evaluation did not pass.", "The deterministic rubric heuristic flagged a quality issue.", "Review judge evidence and calibrate this local baseline against representative examples."),
+        "llm_judge_score": ("judge_quality", "External LLM judge evaluation did not pass.", "The configured LLM judge flagged a quality issue.", "Review summarized judge evidence, prompt version, provider metadata, and calibration examples."),
         "calibration": ("confidence_calibration", "Confidence estimate did not align with correctness.", "Confidence is miscalibrated against observed correctness.", "Recalibrate confidence reporting or thresholds."),
     }
     severity_rank = {"low": 0, "medium": 1, "high": 2, "critical": 3}
@@ -392,9 +394,14 @@ class ExecutionEngine:
                 verdict="pass" if result.passed else "fail",
                 reasoning=result.details.get("reasoning", ""),
                 evidence=result.details.get("evidence", []),
+                metadata={
+                    key: value
+                    for key, value in result.details.items()
+                    if key not in {"judge_name", "reasoning", "evidence", "verdict"}
+                },
             )
             for result in metric_results
-            if result.metric_name == "judge_score"
+            if result.metric_name in {"heuristic_judge_score", "judge_score", "llm_judge_score"}
         ]
         return Scorecard(
             run_id=run_id,

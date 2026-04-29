@@ -19,6 +19,8 @@ class ApiSettingsTests(unittest.TestCase):
         self.assertFalse(settings.bootstrap_mutations_enabled)
         self.assertFalse(settings.demo_mutations_enabled)
         self.assertEqual(settings.cors_origins, ())
+        self.assertFalse(settings.llm_judge.enabled)
+        self.assertFalse(settings.llm_judge.configured)
 
     def test_settings_parse_api_keys_and_cors(self) -> None:
         settings = load_api_settings(
@@ -29,6 +31,15 @@ class ApiSettingsTests(unittest.TestCase):
                 "DELTAEVAL_BOOTSTRAP_MUTATIONS": "1",
                 "DELTAEVAL_DEMO_MUTATIONS": "true",
                 "DELTAEVAL_CORS_ORIGINS": "https://app.example.com, http://localhost:5173 ",
+                "DELTAEVAL_LLM_JUDGE_ENABLED": "true",
+                "DELTAEVAL_LLM_JUDGE_BASE_URL": "https://judge.example.com/v1",
+                "DELTAEVAL_LLM_JUDGE_API_KEY": "judge-secret",
+                "DELTAEVAL_LLM_JUDGE_MODEL": "judge-model",
+                "DELTAEVAL_LLM_JUDGE_TIMEOUT_SECONDS": "12",
+                "DELTAEVAL_LLM_JUDGE_PROMPT_VERSION": "rubric-v2",
+                "DELTAEVAL_LLM_JUDGE_MAX_INPUT_CHARS": "8000",
+                "DELTAEVAL_LLM_JUDGE_MAX_OUTPUT_TOKENS": "256",
+                "DELTAEVAL_LLM_JUDGE_MAX_RESPONSE_BYTES": "32000",
                 "DELTAEVAL_API_KEYS_JSON": '{"secret": {"actor": "alice", "roles": ["admin", "runner"], "tenant_id": "tenant-a", "project_ids": ["project-1"]}}',
             }
         )
@@ -42,6 +53,13 @@ class ApiSettingsTests(unittest.TestCase):
         self.assertEqual(settings.api_keys["secret"].roles, ("admin", "runner"))
         self.assertEqual(settings.api_keys["secret"].tenant_id, "tenant-a")
         self.assertEqual(settings.api_keys["secret"].project_ids, ("project-1",))
+        self.assertTrue(settings.llm_judge.configured)
+        self.assertEqual(settings.llm_judge.model, "judge-model")
+        self.assertEqual(settings.llm_judge.timeout_seconds, 12)
+        self.assertEqual(settings.llm_judge.prompt_version, "rubric-v2")
+        self.assertEqual(settings.llm_judge.max_input_chars, 8000)
+        self.assertEqual(settings.llm_judge.max_output_tokens, 256)
+        self.assertEqual(settings.llm_judge.max_response_bytes, 32000)
 
     def test_env_example_is_valid_for_self_hosted_settings(self) -> None:
         env = {}
@@ -57,6 +75,7 @@ class ApiSettingsTests(unittest.TestCase):
         self.assertTrue(settings.auth_enabled)
         self.assertFalse(settings.bootstrap_mutations_enabled)
         self.assertFalse(settings.demo_mutations_enabled)
+        self.assertFalse(settings.llm_judge.enabled)
         self.assertIn("local-admin", settings.api_keys)
         self.assertEqual(settings.api_keys["local-admin"].roles, ("admin",))
 

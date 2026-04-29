@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -191,7 +192,7 @@ class ObservabilitySdkTests(unittest.TestCase):
             def __exit__(self, _exc_type, _exc, _tb):
                 return False
 
-            def read(self):
+            def read(self, _size=None):
                 return b'{"ingested": 1}'
 
         def fake_urlopen(_request, timeout):
@@ -216,6 +217,39 @@ class ObservabilitySdkTests(unittest.TestCase):
 
         self.assertEqual(result["ingested"], 1)
         self.assertEqual(len(attempts), 2)
+
+    def test_http_ingest_rejects_oversized_success_response(self) -> None:
+        class OversizedResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, _exc_type, _exc, _tb):
+                return False
+
+            def read(self, size=None):
+                return b"x" * (size or 0)
+
+        original = observability.urlrequest.urlopen
+        observability.urlrequest.urlopen = lambda _request, timeout: OversizedResponse()
+        try:
+            client = HttpTraceIngestClient("http://deltaeval.local", max_response_bytes=8)
+            with self.assertRaisesRegex(RuntimeError, "exceeds the configured size limit"):
+                client.ingest_trace(ProductionTraceIngest(source="test", trace=[TraceSpan(run_id="trace_big", name="root", kind="run")]))
+        finally:
+            observability.urlrequest.urlopen = original
+
+    def test_http_ingest_rejects_oversized_error_response(self) -> None:
+        def fake_urlopen(_request, timeout):
+            raise HTTPError("http://test", 400, "bad request", hdrs=None, fp=io.BytesIO(b"x" * 32))
+
+        original = observability.urlrequest.urlopen
+        observability.urlrequest.urlopen = fake_urlopen
+        try:
+            client = HttpTraceIngestClient("http://deltaeval.local", max_response_bytes=8)
+            with self.assertRaisesRegex(RuntimeError, "exceeds the configured size limit"):
+                client.ingest_trace(ProductionTraceIngest(source="test", trace=[TraceSpan(run_id="trace_big_error", name="root", kind="run")]))
+        finally:
+            observability.urlrequest.urlopen = original
 
     def test_asgi_middleware_records_http_request_trace(self) -> None:
         service = create_service()

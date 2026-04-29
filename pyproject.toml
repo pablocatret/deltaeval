@@ -37,6 +37,9 @@ Repository = "https://github.com/PabloCatret/deltaeval"
 Issues = "https://github.com/PabloCatret/deltaeval/issues"
 Documentation = "https://github.com/PabloCatret/deltaeval/tree/main/docs"
 
+[project.scripts]
+deltaeval-worker = "deltaeval.worker:main"
+
 [tool.setuptools]
 package-dir = { "" = "src" }
 

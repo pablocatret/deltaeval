@@ -892,11 +892,14 @@ class AgentTrajectoryEvaluator(EvaluatorPort):
 class JudgeEvaluator(EvaluatorPort):
     name = "judge_score"
 
-    def __init__(self, judge: JudgePort) -> None:
+    def __init__(self, judge: JudgePort, *, metric_name: str = "judge_score") -> None:
         self.judge = judge
+        self.name = metric_name
 
     def evaluate(self, *, example: DatasetExample, prediction: dict[str, Any], trace: Sequence[TraceSpan], run_spec: RunSpec) -> list[MetricResult]:
         decision = self.judge.judge(example=example, prediction=prediction, rubric=run_spec.eval_spec.judge_config)
+        scoring_method = str(decision.metadata.get("scoring_method", "heuristic_judge_token_f1"))
+        limitations = str(decision.metadata.get("limitations", _HEURISTIC_JUDGE_LIMITATION))
         return [
             MetricResult(
                 metric_name=self.name,
@@ -907,8 +910,13 @@ class JudgeEvaluator(EvaluatorPort):
                     "verdict": decision.verdict,
                     "reasoning": decision.reasoning,
                     "judge_name": decision.judge_name,
-                    "scoring_method": "heuristic_judge_token_f1",
-                    "limitations": _HEURISTIC_JUDGE_LIMITATION,
+                    "scoring_method": scoring_method,
+                    "limitations": limitations,
+                    **{
+                        key: value
+                        for key, value in decision.metadata.items()
+                        if key not in {"scoring_method", "limitations"}
+                    },
                 },
             )
         ]

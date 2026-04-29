@@ -33,7 +33,7 @@ DEMO_EVALUATORS = (
     "groundedness",
     "context_efficiency",
     "agent_trajectory",
-    "judge_score",
+    "heuristic_judge_score",
 )
 
 
@@ -328,7 +328,7 @@ def _run_spec_for_name(name: str, *, model_versions: dict[str, str]) -> RunSpec:
                 "retrieval_quality": 0.55,
                 "groundedness": 0.6,
                 "agent_trajectory": 0.6,
-                "judge_score": 0.65,
+                "heuristic_judge_score": 0.65,
                 "agent_path_cost_budget": 0.25,
                 "agent_path_latency_ms_budget": 800.0,
             },

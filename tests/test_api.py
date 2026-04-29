@@ -13,6 +13,7 @@ if str(SRC) not in sys.path:
 
 from deltaeval.api.app import FastAPI, create_app
 from deltaeval.api.security import ApiAuthConfig, ApiKeyPrincipal
+from deltaeval.capabilities.judges import LLMJudgeSettings
 from deltaeval.api.settings import ApiSettings
 try:
     import httpx
@@ -137,6 +138,7 @@ class ApiTests(unittest.TestCase):
             self.assertIn("/run-jobs/recover-stale", route_paths)
             self.assertIn("/run-jobs/{job_id}", route_paths)
             self.assertIn("/production-traces", route_paths)
+            self.assertIn("/v1/traces/ingest", route_paths)
             self.assertIn("/datasets/materialize", route_paths)
             self.assertIn("/replays", route_paths)
             self.assertIn("/runtime-presets", route_paths)
@@ -285,6 +287,165 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(payload["demo_mutations_enabled"])
         self.assertTrue(payload["demo_seed_configured"])
         self.assertEqual(payload["cors_origins"], ["http://localhost:5173"])
+        self.assertEqual(payload["llm_judge"]["configured"], False)
+
+    def test_llm_judge_status_is_non_sensitive_and_registers_configured_evaluator(self) -> None:
+        if FastAPI is None or TestClient is None:
+            self.skipTest("FastAPI test client is unavailable")
+
+        service = create_test_service()
+        client = TestClient(
+            create_app(
+                service,
+                llm_judge_settings=LLMJudgeSettings(
+                    enabled=True,
+                    base_url="http://127.0.0.1:11434/v1",
+                    api_key="secret-judge-key",
+                    model="judge-model",
+                    allow_private_network=True,
+                    prompt_version="rubric-v1",
+                ),
+            )
+        )
+
+        status = client.get("/llm-judge/status")
+        evaluators = client.get("/evaluators")
+
+        self.assertEqual(status.status_code, 200)
+        payload = status.json()
+        self.assertTrue(payload["enabled"])
+        self.assertTrue(payload["configured"])
+        self.assertEqual(payload["model"], "judge-model")
+        self.assertEqual(payload["base_url_host"], "127.0.0.1")
+        self.assertNotIn("secret-judge-key", str(payload))
+        self.assertEqual(evaluators.status_code, 200)
+        self.assertIn("llm_judge_score", {item["name"] for item in evaluators.json()})
+        registry_entry = service.registry.get("evaluator", "llm_judge_score")
+        self.assertIsInstance(registry_entry, dict)
+        self.assertEqual(registry_entry["factory"], "configured_llm_judge")
+
+    def test_configured_llm_judge_descriptor_resolves_only_with_server_settings(self) -> None:
+        service = create_test_service()
+        service.registry.register(
+            "evaluator",
+            "llm_judge_score",
+            {"name": "llm_judge_score", "factory": "configured_llm_judge"},
+        )
+
+        with self.assertRaises(ValidationIssue):
+            service._resolve_evaluators(["llm_judge_score"])
+
+        service.llm_judge_settings = LLMJudgeSettings(
+            enabled=True,
+            base_url="http://127.0.0.1:11434/v1",
+            api_key="secret-judge-key",
+            model="judge-model",
+            allow_private_network=True,
+        )
+        resolved = service._resolve_evaluators(["llm_judge_score"])
+        self.assertEqual(resolved[0].name, "llm_judge_score")
+
+    def test_invalid_llm_judge_settings_are_not_registered_or_resolved_as_internal_error(self) -> None:
+        if FastAPI is None or TestClient is None:
+            self.skipTest("FastAPI test client is unavailable")
+
+        service = create_test_service()
+        client = TestClient(
+            create_app(
+                service,
+                llm_judge_settings=LLMJudgeSettings(
+                    enabled=True,
+                    base_url="not-a-url",
+                    api_key="secret-judge-key",
+                    model="judge-model",
+                ),
+            )
+        )
+
+        status = client.get("/llm-judge/status")
+        evaluators = client.get("/evaluators")
+        service.registry.register(
+            "evaluator",
+            "llm_judge_score",
+            {"name": "llm_judge_score", "factory": "configured_llm_judge"},
+        )
+
+        self.assertEqual(status.status_code, 200)
+        self.assertFalse(status.json()["configured"])
+        self.assertIn("configuration_error", status.json())
+        self.assertNotIn("llm_judge_score", {item["name"] for item in evaluators.json()})
+        with self.assertRaises(ValidationIssue) as issue:
+            service._resolve_evaluators(["llm_judge_score"])
+        self.assertIn("absolute HTTP(S) URL", str(issue.exception))
+
+    def test_asgi_factory_with_sqlite_llm_judge_starts_and_keeps_registry_json_serializable(self) -> None:
+        if FastAPI is None or TestClient is None:
+            self.skipTest("FastAPI test client is unavailable")
+
+        from deltaeval.api.asgi import create_asgi_app
+        from deltaeval.adapters.sqlite import SQLiteRegistry
+
+        db_path = ROOT / ".testdata" / "asgi_llm_judge_test.db"
+        settings = ApiSettings(
+            db_path=str(db_path),
+            llm_judge=LLMJudgeSettings(
+                enabled=True,
+                base_url="http://127.0.0.1:11434/v1",
+                api_key="secret-judge-key",
+                model="judge-model",
+                allow_private_network=True,
+            ),
+        )
+
+        client = TestClient(create_asgi_app(settings))
+        status = client.get("/llm-judge/status")
+        evaluators = client.get("/evaluators")
+        registry_entry = SQLiteRegistry(db_path).get("evaluator", "llm_judge_score")
+
+        self.assertEqual(status.status_code, 200)
+        self.assertNotIn("secret-judge-key", str(status.json()))
+        self.assertEqual(evaluators.status_code, 200)
+        self.assertIn("llm_judge_score", {item["name"] for item in evaluators.json()})
+        self.assertIsInstance(registry_entry, dict)
+        self.assertEqual(registry_entry["factory"], "configured_llm_judge")
+
+    def test_manual_llm_judge_bootstrap_uses_configured_descriptor(self) -> None:
+        if FastAPI is None or TestClient is None:
+            self.skipTest("FastAPI test client is unavailable")
+
+        service = create_test_service()
+        client = TestClient(
+            create_app(
+                service,
+                bootstrap_mutations_enabled=True,
+                llm_judge_settings=LLMJudgeSettings(
+                    enabled=True,
+                    base_url="http://127.0.0.1:11434/v1",
+                    api_key="secret-judge-key",
+                    model="judge-model",
+                    allow_private_network=True,
+                ),
+            )
+        )
+
+        response = client.post("/evaluators", json={"name": "llm_judge_score"})
+        registry_entry = service.registry.get("evaluator", "llm_judge_score")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(registry_entry, dict)
+        self.assertEqual(registry_entry["factory"], "configured_llm_judge")
+
+    def test_manual_llm_judge_bootstrap_requires_server_settings(self) -> None:
+        if FastAPI is None or TestClient is None:
+            self.skipTest("FastAPI test client is unavailable")
+
+        service = create_test_service()
+        client = TestClient(create_app(service, bootstrap_mutations_enabled=True))
+
+        response = client.post("/evaluators", json={"name": "llm_judge_score"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("LLM judge is not configured", response.json()["detail"]["message"])
 
     def test_cors_is_disabled_by_default_and_enabled_when_configured(self) -> None:
         if FastAPI is None or TestClient is None:
@@ -960,7 +1121,151 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(jobs_b.json()["items"], [])
         job_b = client.get(f"/run-jobs/{job_id}", headers={"Authorization": f"Bearer {key_b}"})
         self.assertEqual(job_b.status_code, 403)
+
+        created_dataset_b = client.post(
+            "/datasets",
+            json={**dataset_payload, "name": "scoped_dataset_b"},
+            headers={"Authorization": f"Bearer {key_b}"},
+        )
+        self.assertEqual(created_dataset_b.status_code, 200)
+        created_job_b = client.post(
+            "/run-jobs",
+            json={**run_payload, "name": "scoped-job-b", "dataset_name": "scoped_dataset_b", "idempotency_key": "scoped-job-b"},
+            headers={"Authorization": f"Bearer {key_b}"},
+        )
+        self.assertEqual(created_job_b.status_code, 200)
+        run_b_id = created_job_b.json()["run"]["id"]
+
+        foreign_trace = client.post(
+            "/production-traces",
+            json={
+                "source": "gateway",
+                "trace": [{"run_id": run_b_id, "name": "root", "kind": "run", "input_payload": {}, "output_payload": {}}],
+            },
+            headers={"Authorization": f"Bearer {key_a}"},
+        )
+        self.assertEqual(foreign_trace.status_code, 403)
+        self.assertEqual(foreign_trace.json()["detail"]["code"], "scope_forbidden")
+
+        own_trace = client.post(
+            "/production-traces",
+            json={
+                "source": "gateway",
+                "trace": [
+                    {
+                        "run_id": "prod_scope_a",
+                        "name": "root",
+                        "kind": "run",
+                        "input_payload": {"question": "Q"},
+                        "output_payload": {"answer": "A"},
+                    }
+                ],
+            },
+            headers={"Authorization": f"Bearer {key_a}"},
+        )
+        self.assertEqual(own_trace.status_code, 200)
+        stored_span = service.engine.trace_store.get_spans("prod_scope_a")[0]
+        self.assertEqual(stored_span.metadata["security_scope"]["project_id"], "project-a")
+
+        foreign_trace_append = client.post(
+            "/production-traces",
+            json={
+                "source": "gateway",
+                "trace": [{"run_id": "prod_scope_a", "name": "root-b", "kind": "run", "input_payload": {}, "output_payload": {}}],
+            },
+            headers={"Authorization": f"Bearer {key_b}"},
+        )
+        self.assertEqual(foreign_trace_append.status_code, 403)
+        self.assertEqual(foreign_trace_append.json()["detail"]["code"], "scope_forbidden")
+
+        foreign_materialize = client.post(
+            "/datasets/materialize",
+            json={"source_trace_ids": ["prod_scope_a"], "name": "foreign_materialized"},
+            headers={"Authorization": f"Bearer {key_b}"},
+        )
+        self.assertEqual(foreign_materialize.status_code, 403)
+        self.assertEqual(foreign_materialize.json()["detail"]["code"], "scope_forbidden")
+
+        own_materialize = client.post(
+            "/datasets/materialize",
+            json={"source_trace_ids": ["prod_scope_a"], "name": "own_materialized"},
+            headers={"Authorization": f"Bearer {key_a}"},
+        )
+        self.assertEqual(own_materialize.status_code, 200)
+        self.assertEqual(own_materialize.json()["metadata"]["security_scope"]["project_id"], "project-a")
         self.assertTrue(any(event["action"] == "auth.scope_denied" and event["metadata"]["reason"] == "resource_scope_mismatch" for event in audit_sink.events))
+
+    def test_api_auth_scopes_rag_gold_materialization(self) -> None:
+        if FastAPI is None or TestClient is None:
+            self.skipTest("FastAPI test client is unavailable")
+
+        db_path = ROOT / ".testdata" / "api_rag_gold_scope_auth.db"
+        if db_path.exists():
+            db_path.unlink()
+        key_store = SQLiteApiKeyStore(db_path)
+        key_a, _ = key_store.issue_key(actor="admin-a", roles=("admin",), tenant_id="tenant-1", project_ids=("project-a",))
+        key_b, _ = key_store.issue_key(actor="admin-b", roles=("admin",), tenant_id="tenant-1", project_ids=("project-b",))
+        service = create_test_service(authz_service=StaticRoleAuthzService(allow_system=False))
+        service.register_evaluator(create_builtin_evaluator("retrieval_quality"))
+        service.register_runtime_preset(
+            "rag-scope-runtime",
+            {
+                "name": "rag-scope-runtime",
+                "mode": "static",
+                "payload": {
+                    "answer": "DeltaEval evaluates RAG systems.",
+                    "retrieval_hits": [
+                        {
+                            "document_id": "doc-scope",
+                            "chunk_id": "c1",
+                            "text": "DeltaEval evaluates RAG systems.",
+                            "score": 0.95,
+                            "rank": 1,
+                            "attributed": True,
+                        }
+                    ],
+                },
+            },
+        )
+        client = TestClient(create_app(service, api_auth_config=ApiAuthConfig(enabled=True, api_key_store=key_store)))
+        dataset = client.post(
+            "/datasets",
+            json={
+                "name": "rag_scope_dataset",
+                "examples": [{"input": {"question": "Q"}, "expected_output": {"answer": "DeltaEval evaluates RAG systems."}}],
+            },
+            headers={"Authorization": f"Bearer {key_a}"},
+        )
+        self.assertEqual(dataset.status_code, 200)
+        run = client.post(
+            "/runs",
+            json={
+                "name": "rag-scope-run",
+                "dataset_name": "rag_scope_dataset",
+                "task": {"name": "qa", "input_keys": ["question"], "output_keys": ["answer"]},
+                "evaluator_names": ["retrieval_quality"],
+                "runtime_name": "rag-scope-runtime",
+            },
+            headers={"Authorization": f"Bearer {key_a}"},
+        )
+        self.assertEqual(run.status_code, 200)
+        run_id = run.json()["run"]["id"]
+
+        foreign_gold = client.post(
+            "/v1/datasets/rag-gold",
+            json={"run_id": run_id, "name": "foreign_rag_gold", "include_attributed_only": True},
+            headers={"Authorization": f"Bearer {key_b}"},
+        )
+        self.assertEqual(foreign_gold.status_code, 403)
+        self.assertEqual(foreign_gold.json()["detail"]["code"], "scope_forbidden")
+
+        own_gold = client.post(
+            "/v1/datasets/rag-gold",
+            json={"run_id": run_id, "name": "own_rag_gold", "include_attributed_only": True},
+            headers={"Authorization": f"Bearer {key_a}"},
+        )
+        self.assertEqual(own_gold.status_code, 200)
+        self.assertEqual(own_gold.json()["dataset"]["metadata"]["security_scope"]["project_id"], "project-a")
 
 
 if __name__ == "__main__":

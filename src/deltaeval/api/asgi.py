@@ -26,6 +26,7 @@ def create_asgi_app(settings: ApiSettings | None = None):
         cors_origins=resolved.cors_origins,
         demo_mutations_enabled=resolved.demo_mutations_enabled,
         demo_seed_callback=lambda: seed_demo_framework(framework, db_path=str(db_path)),
+        llm_judge_settings=resolved.llm_judge,
     )
 
 

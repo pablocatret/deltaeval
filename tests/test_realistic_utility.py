@@ -40,7 +40,7 @@ from deltaeval.domain.schemas import (
 
 
 DATASET = "realistic_support_policy_eval"
-EVALUATORS = ("semantic_match", "retrieval_quality", "groundedness", "context_efficiency", "agent_trajectory", "judge_score")
+EVALUATORS = ("semantic_match", "retrieval_quality", "groundedness", "context_efficiency", "agent_trajectory", "heuristic_judge_score")
 
 
 @dataclass(frozen=True)
@@ -246,7 +246,7 @@ def run_spec(name: str) -> RunSpec:
                 "claim_groundedness": 0.55,
                 "context_efficiency": 0.25,
                 "agent_trajectory": 0.55,
-                "judge_score": 0.65,
+                "heuristic_judge_score": 0.65,
                 "agent_path_cost_budget": 0.12,
                 "agent_path_latency_ms_budget": 500.0,
             },
@@ -254,7 +254,7 @@ def run_spec(name: str) -> RunSpec:
             release_gates=(
                 ReleaseGate(metric_name="retrieval_quality", minimum=0.58, severity="high"),
                 ReleaseGate(metric_name="groundedness", minimum=0.5, severity="high"),
-                ReleaseGate(metric_name="judge_score", minimum=0.65, severity="high"),
+                ReleaseGate(metric_name="heuristic_judge_score", minimum=0.65, severity="high"),
             ),
         ),
         environment="test",

@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     settings = load_api_settings()
     framework = DeltaEval.create_sqlite(settings.db_path)
+    framework.app.llm_judge_settings = settings.llm_judge
     iterations = 0
     while True:
         framework.app.recover_stale_run_jobs(actor="worker")

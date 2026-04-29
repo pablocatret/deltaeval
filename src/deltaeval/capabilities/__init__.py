@@ -1,7 +1,7 @@
 """Built-in evaluation capabilities."""
 
 from deltaeval.capabilities.agent import AgentTrajectoryEvaluator
-from deltaeval.capabilities.judges import HeuristicJudge
+from deltaeval.capabilities.judges import HTTPChatJudge, HeuristicJudge, LLMJudgeConfigError, LLMJudgeSettings
 from deltaeval.capabilities.llm import (
     AggregateConfidenceEvaluator,
     CalibrationEvaluator,
@@ -22,7 +22,10 @@ __all__ = [
     "ExactMatchEvaluator",
     "GroundednessEvaluator",
     "HeuristicJudge",
+    "HTTPChatJudge",
     "JudgeEvaluator",
+    "LLMJudgeConfigError",
+    "LLMJudgeSettings",
     "PairwiseComparisonEvaluator",
     "RetrievalQualityEvaluator",
     "RubricEvaluator",

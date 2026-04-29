@@ -39,6 +39,7 @@ def validate_release_files(root: Path) -> None:
         root / "CITATION.cff",
         root / "DISCLAIMER.md",
         root / "llms.txt",
+        root / "docs" / "architecture.md",
         root / "docs" / "user_guide.md",
         root / ".github" / "PULL_REQUEST_TEMPLATE.md",
         root / ".github" / "ISSUE_TEMPLATE" / "bug_report.yml",
@@ -71,6 +72,11 @@ def validate_release_files(root: Path) -> None:
         "DELTAEVAL_BOOTSTRAP_MUTATIONS=",
         "DELTAEVAL_DEMO_MUTATIONS=",
         "DELTAEVAL_CORS_ORIGINS=",
+        "DELTAEVAL_LLM_JUDGE_ENABLED=",
+        "DELTAEVAL_LLM_JUDGE_BASE_URL=",
+        "DELTAEVAL_LLM_JUDGE_API_KEY=",
+        "DELTAEVAL_LLM_JUDGE_MODEL=",
+        "DELTAEVAL_LLM_JUDGE_MAX_RESPONSE_BYTES=",
     ):
         if key not in env_example:
             raise SystemExit(f".env.example must define {key.rstrip('=')}.")

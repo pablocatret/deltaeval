@@ -13,7 +13,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from deltaeval import DeltaEval, DeltaEvalProject, DeltaEvalReleaseError
-from deltaeval.domain.schemas import TaskSpec
+from deltaeval.domain.schemas import DatasetExample, MetricResult, RunSpec, TaskSpec, TraceSpan
 
 
 def good_rag_agent(payload: dict[str, Any]) -> dict[str, Any]:
@@ -86,6 +86,21 @@ def examples() -> list[dict[str, Any]]:
     ]
 
 
+class StubLLMJudgeEvaluator:
+    name = "llm_judge_score"
+
+    def evaluate(self, *, example: DatasetExample, prediction: dict[str, Any], trace: list[TraceSpan], run_spec: RunSpec) -> list[MetricResult]:
+        return [
+            MetricResult(
+                metric_name=self.name,
+                score=0.9,
+                passed=True,
+                example_id=example.id,
+                details={"judge_name": "stub", "reasoning": "ok"},
+            )
+        ]
+
+
 class EasyApiTests(unittest.TestCase):
     def test_dataset_accepts_simple_examples_and_gold_chunks(self) -> None:
         project = DeltaEvalProject.memory()
@@ -125,7 +140,7 @@ class EasyApiTests(unittest.TestCase):
         result = project.evaluate("candidate", dataset, good_rag_agent, preset="rag_agent", actor="ci")
         registered = {item["name"] for item in project.framework.app.list_evaluators()}
 
-        self.assertTrue({"semantic_match", "retrieval_quality", "groundedness", "context_efficiency", "agent_trajectory", "judge_score"}.issubset(registered))
+        self.assertTrue({"semantic_match", "retrieval_quality", "groundedness", "context_efficiency", "agent_trajectory", "heuristic_judge_score"}.issubset(registered))
         self.assertTrue(result.passed)
         self.assertGreater(result.score, 0.75)
         self.assertLessEqual(result.failure_count, 2)
@@ -173,6 +188,45 @@ class EasyApiTests(unittest.TestCase):
 
         self.assertEqual(run_row["summary"]["release_gates"][0]["metric_name"], "exact_match")
         self.assertEqual(result.raw.run.summary["metrics"].keys(), {"exact_match"})
+
+    def test_custom_evaluators_use_matching_default_gates_not_preset_gates(self) -> None:
+        project = DeltaEvalProject.memory()
+        dataset = project.dataset("support_eval", examples())
+
+        result = project.evaluate(
+            "custom-llm-judge",
+            dataset,
+            good_rag_agent,
+            evaluators=("semantic_match", StubLLMJudgeEvaluator()),
+            actor="ci",
+        )
+        gate_names = {item["metric_name"] for item in result.raw.run.summary["release_gates"]}
+
+        self.assertEqual(gate_names, {"semantic_match", "llm_judge_score"})
+        self.assertNotIn("retrieval_quality", gate_names)
+        self.assertNotIn("groundedness", gate_names)
+        self.assertNotIn("heuristic_judge_score", gate_names)
+        self.assertNotIn("judge_score", gate_names)
+
+    def test_preset_default_gates_and_empty_release_gates_are_preserved(self) -> None:
+        project = DeltaEvalProject.memory()
+        dataset = project.dataset("support_eval", examples())
+
+        preset_result = project.evaluate("preset-gates", dataset, good_rag_agent, preset="rag_agent", actor="ci")
+        no_gate_result = project.evaluate(
+            "no-gates",
+            dataset,
+            good_rag_agent,
+            evaluators=("semantic_match",),
+            release_gates=(),
+            actor="ci",
+        )
+
+        self.assertEqual(
+            [item["metric_name"] for item in preset_result.raw.run.summary["release_gates"]],
+            ["retrieval_quality", "groundedness", "heuristic_judge_score"],
+        )
+        self.assertEqual(no_gate_result.raw.run.summary["release_gates"], [])
 
     def test_release_check_blocks_candidate_and_raise_for_release(self) -> None:
         project = DeltaEvalProject.memory(ui_api_url="http://127.0.0.1:8000")
