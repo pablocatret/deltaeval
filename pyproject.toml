@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deltaeval"
-version = "0.1.0b1"
+version = "0.1.0b2"
 description = "Professional evaluation framework for LLM, RAG, and agent systems."
 readme = "README.md"
 requires-python = ">=3.12"

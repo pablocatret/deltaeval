@@ -4,6 +4,33 @@ All notable changes to DeltaEval will be documented here.
 
 The format follows a practical subset of Keep a Changelog, and the project uses semantic versioning.
 
+## [0.1.0b2] - 2026-04-29
+
+### Added
+
+- Optional `llm_judge_score` evaluator backed by server-configured HTTP Chat Completions-compatible providers.
+- Non-sensitive LLM judge status in the API and Settings UI.
+- `docs/architecture.md`, `PRIVACY.md`, and an external judge release-check example.
+- Package and repository hygiene checks covering tracked docs, examples, privacy notice, and generated artifacts.
+
+### Changed
+
+- Release Control is now presented as Release Review in the UI and documentation.
+- Built-in judge naming now prefers `heuristic_judge_score`; `judge_score` remains a compatibility alias.
+- README, user guide, readiness docs, security docs, and legal notices were tightened for public beta use.
+- Mobile navigation and inline action targets were adjusted for better usability.
+- Easy API default gates now follow explicit custom evaluator selections instead of unrelated preset metrics.
+
+### Fixed
+
+- SQLite API startup with configured LLM judge now stores a JSON descriptor instead of a Python evaluator object.
+- Worker execution now receives server-side LLM judge settings for queued jobs.
+- LLM judge configuration validation now distinguishes missing, invalid, and configured states.
+- HTTP response reads for LLM judge and observability ingest are bounded.
+- Multi-tenant scope checks now cover trace ingestion and derived dataset materialization paths.
+- Package build checks now clean local build artifacts before rebuilding.
+- Windows product E2E script now resolves `npm.cmd`.
+
 ## [0.1.0b1] - 2026-04-15
 
 ### Added
