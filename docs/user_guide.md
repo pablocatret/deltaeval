@@ -1,6 +1,6 @@
 # DeltaEval User Guide
 
-Run a Python release check, start the API, open the UI, seed demo data, inspect evaluation evidence, review a comparison, and check release control.
+Run a Python release check, start the API, open the UI, seed demo data, inspect evaluation evidence, review a comparison, and check release review.
 
 ## 1. Prerequisites
 
@@ -217,9 +217,9 @@ Use Comparisons when you want to answer:
 - Which metrics regressed?
 - Is the regression meaningful enough to block release?
 
-## 11. Review Release Control
+## 11. Review Release Review
 
-Open `Release Control`.
+Open `Release Review`.
 
 What to look for:
 
@@ -229,7 +229,7 @@ What to look for:
 - Compare-before-release affordances.
 - Decision notes and override status when present.
 
-Use Release Control when you want to answer:
+Use Release Review when you want to answer:
 
 - Can this candidate be approved?
 - Which gate blocked it?

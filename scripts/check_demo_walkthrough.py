@@ -69,10 +69,10 @@ async def validate_demo(db_path: Path, *, reset_demo: bool = False) -> None:
         await _expect_page_contains(client, "/v1/runs", headers, "runs", "id", summary["candidate_run_id"])
         await _expect_page_contains(client, "/v1/run-jobs", headers, "run jobs", "id", summary["run_job_id"])
         await _expect_page_contains(client, "/v1/comparisons", headers, "comparisons", "id", summary["comparison_id"])
-        await _expect_page_contains(client, "/v1/release-control", headers, "release control", "run_id", summary["candidate_run_id"])
+        await _expect_page_contains(client, "/v1/release-control", headers, "release review", "run_id", summary["candidate_run_id"])
         await _expect_page_contains(client, "/v1/release-decisions", headers, "release decisions", "id", summary["release_decision_id"])
         await _expect_minimum((await _json(client.get("/v1/failures", headers=headers)))["items"], 1, "failure clusters")
-        checks.append(("control-room", "runs, jobs, comparisons, failures, release control, and decisions are populated"))
+        checks.append(("control-room", "runs, jobs, comparisons, failures, release review, and decisions are populated"))
 
         run_id = summary["candidate_run_id"]
         await _expect_status(client.get(f"/v1/runs/{run_id}", headers=headers), 200, "run detail")

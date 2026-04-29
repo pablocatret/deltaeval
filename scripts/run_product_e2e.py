@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -61,7 +62,7 @@ def main() -> None:
                     "DELTAEVAL_E2E_UI_PORT": str(ui_port),
                 }
             )
-            subprocess.run(["npm", "run", "e2e"], cwd=WEB, env=e2e_env, check=True)
+            subprocess.run([npm_command(), "run", "e2e"], cwd=WEB, env=e2e_env, check=True)
         finally:
             api_process.terminate()
             try:
@@ -83,6 +84,13 @@ def wait_for_health(url: str, process: subprocess.Popen[bytes], log_path: Path) 
         except Exception:
             time.sleep(0.35)
     raise SystemExit(f"Timed out waiting for {url}. See {log_path}.")
+
+
+def npm_command() -> str:
+    command = shutil.which("npm") or shutil.which("npm.cmd")
+    if command is None:
+        raise SystemExit("npm is required to run product E2E. Install Node.js/npm and retry.")
+    return command
 
 
 if __name__ == "__main__":

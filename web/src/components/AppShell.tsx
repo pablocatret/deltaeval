@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { to: "/comparisons", label: "Comparisons", code: "03" },
   { to: "/datasets", label: "Datasets", code: "04" },
   { to: "/failures", label: "Failures", code: "05" },
-  { to: "/release-control", label: "Release Control", code: "06" },
+  { to: "/release-control", label: "Release Review", code: "06" },
   { to: "/settings", label: "Settings", code: "07" }
 ];
 

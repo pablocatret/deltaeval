@@ -135,7 +135,7 @@ const ROUTE_STEPS: Array<{ match: (pathname: string) => boolean; steps: TourStep
         selector: "[data-tour='run-release-gates']",
         eyebrow: "Release",
         title: "Release gates become review evidence",
-        body: "Release metric and minimum produce gate results that appear in Release Control for approval, block, or override workflows.",
+        body: "Release metric and minimum produce gate results that appear in Release Review for approval, block, or override workflows.",
         bullets: [
           "A failed gate blocks release review until approved by an override-capable actor.",
           "Keep gate definitions stable across baseline and candidate runs."
@@ -469,7 +469,7 @@ const COMMON_EXAMPLES: MockExample[] = [
       ["Database", ".testdata/deltaeval_api.db"],
       ["API key", "local-viewer for read-only review, local-admin for release decisions"]
     ],
-    result: "Open Runs, inspect the demo candidate run, review retrieval evidence, then open Release Control.",
+    result: "Open Runs, inspect the demo candidate run, review retrieval evidence, then open Release Review.",
     command: "make seed-demo"
   }
 ];

@@ -257,7 +257,7 @@ export function DatasetsPage() {
 
         <section className="surface" data-tour="dataset-materialize">
           <div className="surface__header">
-            <h3>Materialize from Production</h3>
+            <h3>Create Derived Dataset</h3>
             <span>Create a derived dataset from run IDs or root trace IDs.</span>
           </div>
           <div className="surface__body">
@@ -291,11 +291,11 @@ export function DatasetsPage() {
                 />
                 <small className="fieldHelp">Comma-separated source IDs for production-derived datasets.</small>
               </label>
-              {materializeDataset.error ? <StateBlock title="Materialization failed" detail={materializeDataset.error} variant="error" /> : null}
+              {materializeDataset.error ? <StateBlock title="Derived dataset failed" detail={materializeDataset.error} variant="error" /> : null}
               {materializeDataset.success ? <StateBlock title="Derived dataset created" detail="Derived dataset created. Review lineage, then run it against a candidate runtime." /> : null}
               <div className="actionBar">
                 <button className="button" type="submit" disabled={materializeDataset.loading}>
-                  {materializeDataset.loading ? "Materializing..." : "Materialize Dataset"}
+                  {materializeDataset.loading ? "Creating..." : "Create Derived Dataset"}
                 </button>
               </div>
             </form>
@@ -333,7 +333,7 @@ export function DatasetsPage() {
               />
             ) : null}
             {!listQuery.loading && !listQuery.error && rows.length === 0 ? (
-              <EmptyState title="No datasets yet" detail="Create a source dataset, materialize one from production traces, or seed a complete walkthrough." command="make seed-demo" />
+              <EmptyState title="No datasets yet" detail="Create a source dataset, derive one from trace evidence, or seed a complete walkthrough." command="make seed-demo" />
             ) : null}
           </div>
           <div className="surface">

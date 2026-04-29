@@ -379,4 +379,15 @@ export type DemoStatus = {
   demo_mutations_enabled: boolean;
   demo_seed_configured: boolean;
   cors_origins: string[];
+  llm_judge?: LLMJudgeStatus;
+};
+
+export type LLMJudgeStatus = {
+  status: string;
+  enabled: boolean;
+  configured: boolean;
+  model: string;
+  base_url_host: string;
+  private_network_allowed: boolean;
+  prompt_version: string;
 };

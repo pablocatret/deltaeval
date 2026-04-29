@@ -27,8 +27,8 @@ test("product demo walkthrough works from Settings to evidence and release revie
   await expect(page.getByRole("heading", { name: "Metric Deltas" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "groundedness", exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Release Control" }).click();
-  await expect(page.getByRole("heading", { name: "Release Control" })).toBeVisible();
+  await page.getByRole("link", { name: "Release Review" }).click();
+  await expect(page.getByRole("heading", { name: "Release Review" })).toBeVisible();
   await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Run Jobs" }).click();

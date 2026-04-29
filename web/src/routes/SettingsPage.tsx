@@ -7,12 +7,13 @@ import { CopyCommand } from "../components/CopyCommand";
 import { onMockExample } from "../lib/mockExamples";
 import { Link } from "react-router-dom";
 import { StatusBadge } from "../components/StatusBadge";
-import type { DemoStatus } from "../types/api";
+import type { DemoStatus, LLMJudgeStatus } from "../types/api";
 
 type StartState = {
   health: "pass" | "fail";
   ready: "pass" | "fail";
   demoStatus: DemoStatus | null;
+  llmJudgeStatus: LLMJudgeStatus | null;
   demoPresent: boolean;
   dataLoaded: boolean;
 };
@@ -29,6 +30,7 @@ export function SettingsPage() {
     health: "fail",
     ready: "fail",
     demoStatus: null,
+    llmJudgeStatus: null,
     demoPresent: false,
     dataLoaded: false
   });
@@ -58,10 +60,11 @@ export function SettingsPage() {
   }, []);
 
   async function loadStartState() {
-    const [health, ready, demoStatus, runs] = await Promise.allSettled([
+    const [health, ready, demoStatus, llmJudgeStatus, runs] = await Promise.allSettled([
       api.health(),
       api.ready(),
       api.demoStatus(),
+      api.llmJudgeStatus(),
       api.listV1Runs(new URLSearchParams("limit=200"))
     ]);
     const runItems = runs.status === "fulfilled" ? runs.value.items : [];
@@ -69,6 +72,7 @@ export function SettingsPage() {
       health: health.status === "fulfilled" ? "pass" : "fail",
       ready: ready.status === "fulfilled" ? "pass" : "fail",
       demoStatus: demoStatus.status === "fulfilled" ? demoStatus.value : null,
+      llmJudgeStatus: llmJudgeStatus.status === "fulfilled" ? llmJudgeStatus.value : null,
       demoPresent: runItems.some((run) => Boolean(run.metadata?.demo) || run.dataset_name.includes("demo") || run.name.includes("demo")),
       dataLoaded: runs.status === "fulfilled"
     });
@@ -225,6 +229,42 @@ export function SettingsPage() {
 
       <FirstUseChecklist />
 
+      <section className="surface" data-tour="llm-judge">
+        <div className="surface__header">
+          <h3>LLM Judge</h3>
+          <span>Optional external judge configured on the API server. Provider keys are never stored in this browser.</span>
+        </div>
+        <div className="surface__body listStack">
+          <div className="startHere__grid">
+            <StartItem
+              label="Enabled"
+              status={startState.llmJudgeStatus?.enabled ? "pass" : "warn"}
+              detail={startState.llmJudgeStatus?.enabled ? "External LLM judge is enabled on the API." : "Set DELTAEVAL_LLM_JUDGE_ENABLED=true on the API to enable it."}
+            />
+            <StartItem
+              label="Configured"
+              status={startState.llmJudgeStatus?.configured ? "pass" : "warn"}
+              detail={startState.llmJudgeStatus?.configured ? `Model ${startState.llmJudgeStatus.model} is configured.` : "Base URL, API key, and model must be set on the API server."}
+            />
+            <StartItem
+              label="Network"
+              status={startState.llmJudgeStatus?.private_network_allowed ? "warn" : "pass"}
+              detail={startState.llmJudgeStatus ? (startState.llmJudgeStatus.private_network_allowed ? "Private network access is allowed for local gateways." : "Private network targets are blocked.") : "Status unavailable."}
+            />
+            <StartItem
+              label="Prompt"
+              status={startState.llmJudgeStatus ? "pass" : "warn"}
+              detail={startState.llmJudgeStatus ? `Prompt version ${startState.llmJudgeStatus.prompt_version}. Host ${startState.llmJudgeStatus.base_url_host || "not configured"}.` : "Status unavailable."}
+            />
+          </div>
+          <CopyCommand command="DELTAEVAL_LLM_JUDGE_ENABLED=true DELTAEVAL_LLM_JUDGE_BASE_URL=https://your-gateway.example.com/v1 DELTAEVAL_LLM_JUDGE_API_KEY=replace-me DELTAEVAL_LLM_JUDGE_MODEL=judge-model make demo-api" />
+          <StateBlock
+            title="Use in runs"
+            detail="Select llm_judge_score only after the API status reports configured. The default heuristic_judge_score remains deterministic and offline."
+          />
+        </div>
+      </section>
+
       <section className="surface" data-tour="demo-dataset">
         <div className="surface__header">
           <h3>Demo Dataset</h3>
@@ -247,7 +287,7 @@ export function SettingsPage() {
           {demoResult ? (
             <StateBlock
               title="Demo ready"
-              detail="Demo resources are seeded. Start with the candidate run, then review comparison deltas, release control, and the queued job."
+              detail="Demo resources are seeded. Start with the candidate run, then review comparison deltas, release review, and the queued job."
             />
           ) : null}
           {demoResult ? (
@@ -255,7 +295,7 @@ export function SettingsPage() {
               <strong>Product Walkthrough</strong>
               <Link to={`/runs/${encodeURIComponent(demoResult.candidate_run_id)}`}>1. Inspect candidate run evidence</Link>
               <Link to={`/comparisons/${encodeURIComponent(demoResult.comparison_id)}`}>2. Review comparison deltas</Link>
-              <Link to="/release-control">3. Check release control</Link>
+              <Link to="/release-control">3. Check release review</Link>
               <Link to="/run-jobs">4. Review queued job</Link>
             </div>
           ) : null}

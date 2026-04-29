@@ -68,6 +68,7 @@ const EVALUATOR_METRIC_NAMES: Record<string, string[]> = {
     "agent_path_cost_efficiency",
     "agent_task_completion"
   ],
+  heuristic_judge_score: ["heuristic_judge_score"],
   judge_score: ["judge_score"],
   confidence_summary: ["confidence_summary"]
 };
@@ -389,7 +390,7 @@ export function RunsPage() {
               <label className="field" data-tour="run-release-gates">
                 <span>Release Metric</span>
                 <MetricNameInput value={releaseMetric} options={metricOptions} onChange={setReleaseMetric} />
-                <small className="fieldHelp">Release Control gate metric. Suggestions follow the selected evaluators.</small>
+                <small className="fieldHelp">Release Review gate metric. Suggestions follow the selected evaluators.</small>
               </label>
               <label className="field">
                 <span>Release Minimum</span>

@@ -246,7 +246,27 @@ describe("App", () => {
           bootstrap_mutations_enabled: true,
           demo_mutations_enabled: true,
           demo_seed_configured: true,
-          cors_origins: ["http://localhost:5173"]
+          cors_origins: ["http://localhost:5173"],
+          llm_judge: {
+            status: "ok",
+            enabled: true,
+            configured: true,
+            model: "judge-model",
+            base_url_host: "judge.example.com",
+            private_network_allowed: false,
+            prompt_version: "v1"
+          }
+        });
+      }
+      if (url.endsWith("/llm-judge/status")) {
+        return jsonResponse({
+          status: "ok",
+          enabled: true,
+          configured: true,
+          model: "judge-model",
+          base_url_host: "judge.example.com",
+          private_network_allowed: false,
+          prompt_version: "v1"
         });
       }
       if (method === "POST" && url.endsWith("/demo/seed")) {
@@ -672,6 +692,8 @@ describe("App", () => {
     });
     expect(screen.getByText("Start Here")).toBeInTheDocument();
     expect(screen.getByText("Demo seed")).toBeInTheDocument();
+    expect(screen.getByText("LLM Judge")).toBeInTheDocument();
+    expect(screen.getByText("Model judge-model is configured.")).toBeInTheDocument();
     expect(screen.getByText("First-use Checklist")).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText("Demo data present")).toBeInTheDocument();

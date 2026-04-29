@@ -39,7 +39,7 @@ export function ReleaseControlPage() {
     <section className="page">
       <PageHeader
         eyebrow="Release Review"
-        title="Release Control"
+        title="Release Review"
         detail="Review gate results, blocking metrics, and reviewer decisions before promoting a run."
         aside={
           <MetricStrip
@@ -59,8 +59,8 @@ export function ReleaseControlPage() {
           <span><RefreshIndicator active={refreshing} /> {requestedRunId ? `Run ${requestedRunId}` : "Gate outcomes by run"}</span>
         </div>
           <div className="surface__body">
-          {loading && rows.length === 0 ? <LoadingSkeleton label="Loading release control" rows={5} /> : null}
-          {error ? <StateBlock title="Release control unavailable" detail={error} variant="error" /> : null}
+          {loading && rows.length === 0 ? <LoadingSkeleton label="Loading release review" rows={5} /> : null}
+          {error ? <StateBlock title="Release review unavailable" detail={error} variant="error" /> : null}
           {!loading && !error && rows.length > 0 ? (
             <DataTable<ReleaseControlRow>
               columns={[
@@ -116,7 +116,7 @@ export function ReleaseControlPage() {
                       <button className="linkButton" type="button" disabled={createDecision.loading} onClick={() => decide({ run_id: row.run_id, decision: "blocked", notes: "Blocked by reviewer." })}>
                         Block
                       </button>
-                      <button className="linkButton" type="button" disabled={createDecision.loading} onClick={() => decide({ run_id: row.run_id, decision: "override", override_reason: "Reviewer override recorded in release control." })}>
+                      <button className="linkButton" type="button" disabled={createDecision.loading} onClick={() => decide({ run_id: row.run_id, decision: "override", override_reason: "Reviewer override recorded in release review." })}>
                         Override
                       </button>
                     </div>
@@ -128,10 +128,10 @@ export function ReleaseControlPage() {
             />
           ) : null}
           {!loading && !error && rows.length === 0 ? (
-            <EmptyState title="No gate evaluations yet" detail="Run evaluations with release_gates so Release Control can show pass/block decisions." command="make seed-demo" action={{ label: "Create run", to: "/runs" }} />
+            <EmptyState title="No gate evaluations yet" detail="Run evaluations with release_gates so Release Review can show pass/block decisions." command="make seed-demo" action={{ label: "Create run", to: "/runs" }} />
           ) : null}
           {createDecision.error ? <StateBlock title="Release decision failed" detail={createDecision.error} variant="error" /> : null}
-          {createDecision.success ? <StateBlock title="Release decision recorded" detail="Decision recorded. Release Control has been refreshed with the latest reviewer state." /> : null}
+          {createDecision.success ? <StateBlock title="Release decision recorded" detail="Decision recorded. Release Review has been refreshed with the latest reviewer state." /> : null}
         </div>
       </section>
     </section>

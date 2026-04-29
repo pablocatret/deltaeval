@@ -93,7 +93,7 @@ export function FirstUseChecklist() {
           label: "Release decisions",
           status: decisions.status === "fulfilled" && decisions.value.items.length > 0 ? "pass" : "warn",
           detail: decisions.status === "fulfilled" ? `${decisions.value.items.length} decisions recorded.` : "Release decisions could not be loaded.",
-          action: { label: "Open release control", to: "/release-control" }
+          action: { label: "Open release review", to: "/release-control" }
         }
       ]);
       setLoading(false);

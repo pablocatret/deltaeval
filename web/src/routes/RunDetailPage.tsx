@@ -151,7 +151,7 @@ export function RunDetailPage() {
         </div>
         <div className="inlineLinks">
           {isDemo ? <StatusBadge value="demo" tone="warning" /> : null}
-          <Link to={`/release-control?run_id=${encodeURIComponent(runId)}`}>Release control</Link>
+          <Link to={`/release-control?run_id=${encodeURIComponent(runId)}`}>Release review</Link>
           <Link to={`/comparisons?baseline=${encodeURIComponent(runId)}`}>Compare run</Link>
           <Link to={`/runs?replay=${encodeURIComponent(runId)}&runSpec=${encodeURIComponent(String(run.name))}`}>Replay run</Link>
         </div>
