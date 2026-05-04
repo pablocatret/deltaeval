@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "If you use DeltaEval, please cite the software release."
-title: "DeltaEval: self-hosted evaluation tooling for LLM, RAG, and agent systems"
+title: "DeltaEval: self-hosted evaluation toolkit for LLM, RAG, and agent systems"
 version: "0.1.0b2"
 date-released: "2026-04-29"
 license: MIT
 type: software
 authors:
   - name: "Pablo Catret Ruber"
-abstract: "DeltaEval is self-hosted evaluation tooling for LLM, RAG, and agent systems, focused on reproducible runs, trace evidence, comparisons, failure taxonomy, and release decisions."
+abstract: "DeltaEval is a self-hosted evaluation toolkit for LLM, RAG, and agent systems. It focuses on reproducible runs, trace evidence, comparisons, failure taxonomy, and release decisions."
 keywords:
   - LLM evaluation
   - RAG
